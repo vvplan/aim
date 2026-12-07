@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一院清风 · 掌控板古院互动</title>
+<!--
+  file:// 双击即可用（桌面版 Chrome / Edge），无需服务器。同目录下需带上：
+    board-link.js / flash.js / assets/vendor.js / assets/firmware.js（网页烧录固件用）
+  连上却读不到数据时，会询问是否写入 pinpong 固件；仅支持掌控板 2.0（3.0 不适用，勿烧）。
+  掌控板 → 网页：
+    触摸键 P Y T H O N → 古琴六弦（宫 商 角 徵 羽 清宫）
+    光线传感器        → 照亮即点亮大灯笼（> 2000 / 0–4095）
+    声音传感器        → 风：越大灯笼摆得越厉害，持续 > 700/1000 达 1 秒会吹灭
+  串口时序、帧解析来自 board-web 技能（掌控板 2.0 + pinpong FirmataExpress 2.9 实测）。
+-->
+<style>
+  :root { --ink:#e9e2cf; --muted:#aaa48f; --gold:#e3c473; --line:rgba(227,196,115,.24); }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#0a0f2a; color:var(--ink);
+    font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  #scene { position:fixed; inset:0; width:100%; height:100%; display:block; }
+
+  .star { animation:tw 3s ease-in-out infinite; }
+  @keyframes tw { 50% { opacity:.12; } }
+  .cloud { animation:drift 80s linear infinite; }
+  @keyframes drift { from { transform:translateX(-260px); } to { transform:translateX(260px); } }
+  #windLines { animation:gust 1.4s linear infinite; }
+  @keyframes gust { from { transform:translateX(-140px); } to { transform:translateX(140px); } }
+
+  #panel { position:fixed; right:18px; bottom:18px; width:296px; padding:15px 18px 12px; border-radius:16px;
+    background:rgba(14,16,34,.76); border:1px solid var(--line);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); box-shadow:0 10px 40px rgba(0,0,0,.45); }
+  #panel h1 { margin:0; font:26px/1.2 "Songti SC","STSong","Kaiti SC","STKaiti","Noto Serif SC",serif;
+    letter-spacing:.3em; color:#f1e7c8; }
+  #panel .sub { color:var(--muted); font-size:12px; letter-spacing:.2em; margin:2px 0 10px; }
+  .status { display:flex; align-items:center; gap:8px; font-size:13px; margin-bottom:10px; }
+  .status i { width:9px; height:9px; border-radius:50%; background:#6b6f85; box-shadow:0 0 0 3px rgba(255,255,255,.04); }
+  .status.live i { background:#5fe0a8; box-shadow:0 0 10px #5fe0a8; }
+  .status.demo i { background:#7fb8ff; box-shadow:0 0 10px #7fb8ff; }
+  .btns { display:flex; gap:8px; margin-bottom:12px; }
+  button { font:inherit; font-size:13px; padding:7px 12px; border-radius:9px; border:1px solid var(--line);
+    background:rgba(255,255,255,.05); color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--gold); color:#1d1607; border-color:var(--gold); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+
+  .row { display:flex; justify-content:space-between; align-items:baseline; font-size:13px; margin-top:6px; }
+  .row em { font-style:normal; color:var(--muted); font-size:11px; margin-left:6px; }
+  .row b { font-variant-numeric:tabular-nums; color:#fff; font-weight:600; }
+  .bar { position:relative; height:7px; border-radius:4px; background:rgba(255,255,255,.08); margin:4px 0 6px; overflow:hidden; }
+  .bar i { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:4px; transition:width .08s linear; }
+  #barLight { background:linear-gradient(90deg,#8a6a1c,#ffe28a); }
+  #barWind  { background:linear-gradient(90deg,#3b6a9a,#cfe9ff); }
+  .bar .mark { position:absolute; top:-2px; bottom:-2px; width:2px; background:#fff; opacity:.85; }
+
+  .pads { display:flex; gap:7px; margin:10px 0 8px; }
+  .pad { width:30px; height:30px; border-radius:50%; border:1px solid var(--line); display:grid; place-items:center;
+    font:14px "Songti SC","STSong","Kaiti SC",serif; color:var(--gold); transition:background .08s, box-shadow .08s; }
+  .pad.on { background:var(--gold); color:#1d1607; box-shadow:0 0 16px #e3c473; }
+  .tip { font-size:11.5px; line-height:1.6; color:var(--muted); }
+
+  #demoCtl { margin-top:10px; padding-top:8px; border-top:1px dashed var(--line); }
+  #demoCtl label { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
+  #demoCtl input { flex:1; accent-color:#e3c473; }
+  #demoCtl .preset { margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; }
+  #demoCtl .preset button { font-size:12px; padding:4px 10px; }
+
+  #flashBox { margin:10px 0 0; }
+  #flashBox .bar { height:9px; }
+  #barFlash { background:linear-gradient(90deg,#8a4a1c,#ffc46a); transition:width .2s; }
+  #log { margin:8px 0 0; height:46px; overflow:hidden; font:11.5px/1.55 ui-monospace,Menlo,monospace; color:#b9b3a0; white-space:pre-wrap; }
+  #log .err { color:#ff9a8f; } #log .ok { color:#7fe0b0; } #log .warn { color:#ffcc7a; }
+
+  #toast { position:fixed; left:50%; top:12%; transform:translateX(-50%); padding:10px 30px; border-radius:999px;
+    background:rgba(14,16,34,.72); border:1px solid var(--line); color:#f6e7b8;
+    font:24px/1.4 "Songti SC","STSong","Kaiti SC","STKaiti",serif; letter-spacing:.25em;
+    opacity:0; pointer-events:none; transition:opacity .5s; }
+  #toast.show { opacity:1; }
+</style>
+</head>
+<body>
+
+<svg id="scene" viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid slice" aria-label="古代院落：古琴、大灯笼、月亮、梅花">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a0f2a"/><stop offset=".6" stop-color="#1b1f45"/><stop offset="1" stop-color="#2b2649"/>
+    </linearGradient>
+    <radialGradient id="moonGlow"><stop offset="0" stop-color="#fff6cf" stop-opacity=".6"/><stop offset="1" stop-color="#fff6cf" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gFlame"><stop offset="0" stop-color="#fffbe6"/><stop offset=".45" stop-color="#ffd34d"/><stop offset="1" stop-color="#ff8a1f" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gOff" cx=".42" cy=".38" r=".72"><stop offset="0" stop-color="#9a3128"/><stop offset=".55" stop-color="#6a1a15"/><stop offset="1" stop-color="#43100d"/></radialGradient>
+    <linearGradient id="gFaceOn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbe6"/><stop offset=".45" stop-color="#ffd85e"/><stop offset="1" stop-color="#ff9a24"/></linearGradient>
+    <linearGradient id="gSideOn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ef7a1e"/></linearGradient>
+    <linearGradient id="gFaceOff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8c2a24"/><stop offset="1" stop-color="#5a1511"/></linearGradient>
+    <linearGradient id="gSideOff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5f1a16"/><stop offset="1" stop-color="#3d0f0c"/></linearGradient>
+    <linearGradient id="gWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3320"/><stop offset="1" stop-color="#2e1a0e"/></linearGradient>
+    <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7e29a"/><stop offset=".5" stop-color="#c9972f"/><stop offset="1" stop-color="#8a5f16"/></linearGradient>
+    <radialGradient id="gOn" cx=".45" cy=".45" r=".62"><stop offset="0" stop-color="#fffbe6"/><stop offset=".3" stop-color="#ffe680"/><stop offset=".68" stop-color="#ff9a24"/><stop offset="1" stop-color="#e5311c"/></radialGradient>
+    <radialGradient id="glowCore"><stop offset="0" stop-color="#fffbe0" stop-opacity="1"/><stop offset=".6" stop-color="#ffe27a" stop-opacity=".7"/><stop offset="1" stop-color="#ffe27a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glowBig"><stop offset="0" stop-color="#ffb347" stop-opacity=".9"/><stop offset=".5" stop-color="#ff7a1a" stop-opacity=".35"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glowHuge"><stop offset="0" stop-color="#ff9a3c" stop-opacity=".5"/><stop offset=".55" stop-color="#ff6a1a" stop-opacity=".12"/><stop offset="1" stop-color="#ff6a1a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gAmbient" gradientUnits="userSpaceOnUse" cx="700" cy="282" r="760">
+      <stop offset="0" stop-color="#ffc46a" stop-opacity=".8"/><stop offset=".45" stop-color="#ff9a3c" stop-opacity=".26"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6c7090"/><stop offset="1" stop-color="#3c3f57"/></linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2e45"/><stop offset="1" stop-color="#171a2c"/></linearGradient>
+    <linearGradient id="qinWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3319"/><stop offset=".5" stop-color="#3d2110"/><stop offset="1" stop-color="#24130a"/></linearGradient>
+    <radialGradient id="vig" cx=".5" cy=".5" r=".72"><stop offset=".55" stop-color="#040512" stop-opacity="0"/><stop offset="1" stop-color="#040512" stop-opacity=".62"/></radialGradient>
+    <filter id="blur10"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>
+
+  <!-- 天 -->
+  <rect width="1200" height="720" fill="url(#sky)"/>
+  <g id="stars"></g>
+  <circle cx="930" cy="118" r="130" fill="url(#moonGlow)"/>
+  <circle cx="930" cy="118" r="52" fill="#f7f2dc"/>
+  <circle cx="912" cy="104" r="9" fill="#e9e2c4" opacity=".55"/>
+  <circle cx="946" cy="132" r="6" fill="#e9e2c4" opacity=".5"/>
+  <circle cx="938" cy="94" r="4" fill="#e9e2c4" opacity=".45"/>
+  <g fill="#fff" opacity=".07" filter="url(#blur10)">
+    <ellipse class="cloud" cx="300" cy="150" rx="150" ry="11"/>
+    <ellipse class="cloud" cx="720" cy="96"  rx="190" ry="9"  style="animation-duration:110s"/>
+    <ellipse class="cloud" cx="1000" cy="215" rx="170" ry="10" style="animation-duration:65s"/>
+  </g>
+  <path d="M0,262 C90,205 150,200 230,240 C300,215 360,190 430,236 C520,200 580,222 650,250 L1200,250 L1200,272 L0,272Z" fill="#141a36"/>
+
+  <!-- 墙后的竹 -->
+  <g id="bamboo" stroke="#1f3330" fill="#1f3330">
+    <path d="M950,254 L946,112" stroke-width="5"/><path d="M988,254 L990,96" stroke-width="5"/>
+    <path d="M1024,254 L1030,124" stroke-width="4"/><path d="M1058,254 L1052,142" stroke-width="4"/>
+    <g stroke-width="2"><path d="M941,170 L951,170"/><path d="M943,210 L953,210"/><path d="M985,150 L995,150"/><path d="M986,196 L996,196"/><path d="M1024,168 L1034,168"/><path d="M1027,206 L1037,206"/><path d="M1050,176 L1060,176"/><path d="M1049,214 L1059,214"/></g>
+    <g stroke="none">
+      <ellipse cx="930" cy="126" rx="24" ry="4" transform="rotate(-28 930 126)"/><ellipse cx="966" cy="104" rx="22" ry="4" transform="rotate(20 966 104)"/>
+      <ellipse cx="1012" cy="118" rx="24" ry="4" transform="rotate(-14 1012 118)"/><ellipse cx="1046" cy="130" rx="22" ry="4" transform="rotate(24 1046 130)"/>
+      <ellipse cx="1078" cy="150" rx="24" ry="4" transform="rotate(30 1078 150)"/><ellipse cx="918" cy="182" rx="22" ry="4" transform="rotate(-38 918 182)"/>
+      <ellipse cx="1004" cy="178" rx="20" ry="3.5" transform="rotate(34 1004 178)"/>
+    </g>
+  </g>
+
+  <!-- 院墙 -->
+  <rect x="0" y="254" width="1200" height="346" fill="url(#wall)"/>
+  <rect x="-10" y="236" width="1220" height="18" rx="3" fill="#1e2036"/>
+  <rect x="-10" y="252" width="1220" height="3" fill="#34374f"/>
+  <rect x="0" y="586" width="1200" height="14" fill="#2a2d44"/>
+  <!-- 漏窗 -->
+  <g id="window">
+    <rect x="300" y="318" width="120" height="150" rx="4" fill="#14172c" stroke="#8d8aa0" stroke-width="3"/>
+    <g stroke="#5e5c7a" stroke-width="1.5">
+      <path d="M320,318 V468 M340,318 V468 M360,318 V468 M380,318 V468 M400,318 V468"/>
+      <path d="M300,343 H420 M300,368 H420 M300,393 H420 M300,418 H420 M300,443 H420"/>
+    </g>
+    <path d="M300,318 L420,468 M420,318 L300,468" stroke="#5e5c7a" stroke-width="1.5"/>
+  </g>
+  <text x="92" y="336" font-size="40" fill="#d9cba4" opacity=".85" letter-spacing="14"
+        style="writing-mode:vertical-rl;font-family:'Songti SC','STSong','Kaiti SC','STKaiti',serif">風燈琴韻</text>
+  <rect x="78" y="540" width="28" height="28" rx="3" fill="#b3312c"/>
+  <rect x="82" y="544" width="20" height="20" fill="none" stroke="#f1c9c0" stroke-width="1.2"/>
+
+  <!-- 地 -->
+  <rect x="0" y="600" width="1200" height="120" fill="url(#ground)"/>
+  <g stroke="#3b405c" stroke-width="1.5" fill="none">
+    <path d="M0,622 H1200 M0,650 H1200 M0,688 H1200"/>
+    <path d="M90,622 V650 M260,622 V650 M430,622 V650 M600,622 V650 M770,622 V650 M950,622 V650 M1130,622 V650"/>
+    <path d="M170,650 V688 M350,650 V688 M520,650 V688 M700,650 V688 M870,650 V688 M1050,650 V688"/>
+    <path d="M60,688 V720 M240,688 V720 M420,688 V720 M600,688 V720 M790,688 V720 M980,688 V720 M1160,688 V720"/>
+  </g>
+
+  <!-- 屋檐 -->
+  <path d="M640,0 L1200,0 L1200,80 L720,96 Q660,100 612,70 Q600,60 590,72 Q606,96 640,104 Z" fill="#232740"/>
+  <g stroke="#2f3450" stroke-width="2"><path d="M700,0 V98 M740,0 V97 M780,0 V96 M820,0 V95 M860,0 V93 M900,0 V92 M940,0 V90 M980,0 V89 M1020,0 V87 M1060,0 V86 M1100,0 V84 M1140,0 V82"/></g>
+  <path d="M590,72 Q606,96 640,104 L1200,80" fill="none" stroke="#4a4f6a" stroke-width="3"/>
+  <g id="tileEnds" fill="#3a3f5c" stroke="#4a4f6a" stroke-width="1.2"></g>
+
+  <!-- 灯笼照亮院子的环境光 -->
+  <rect id="ambient" width="1200" height="720" fill="url(#gAmbient)" opacity="0" style="mix-blend-mode:screen"/>
+
+  <!-- 大灯笼（枢轴 700,108） -->
+  <g id="lantern" transform="rotate(0 700 108)">
+    <g id="glowLayers" opacity="0" style="mix-blend-mode:screen">
+      <circle cx="700" cy="272" r="430" fill="url(#glowHuge)"/>
+      <circle cx="700" cy="272" r="220" fill="url(#glowBig)"/>
+      <circle cx="700" cy="272" r="118" fill="url(#glowCore)"/>
+    </g>
+    <!-- 吊绳 -->
+    <circle cx="700" cy="110" r="4" fill="none" stroke="#b08a45" stroke-width="2"/>
+    <line x1="700" y1="112" x2="700" y2="138" stroke="#b08a45" stroke-width="2"/>
+    <!-- 六棱灯身：正面看是中间一面宽、两侧各一面窄 -->
+    <g id="lampOff">
+      <rect x="652" y="196" width="96" height="152" fill="url(#gFaceOff)"/>
+      <rect x="618" y="196" width="34" height="152" fill="url(#gSideOff)"/>
+      <rect x="748" y="196" width="34" height="152" fill="url(#gSideOff)"/>
+      <circle cx="700" cy="272" r="30" fill="rgba(255,215,120,.08)" stroke="#c98a2e" stroke-width="2"/>
+      <text x="700" y="286" text-anchor="middle" font-size="38" fill="#d9a13f"
+            style="font-family:'Songti SC','STSong','Kaiti SC','STKaiti',serif">福</text>
+    </g>
+    <g id="lampOn" opacity="0" style="filter:drop-shadow(0 0 22px rgba(255,200,100,.95))">
+      <rect x="652" y="196" width="96" height="152" fill="url(#gFaceOn)"/>
+      <rect x="618" y="196" width="34" height="152" fill="url(#gSideOn)"/>
+      <rect x="748" y="196" width="34" height="152" fill="url(#gSideOn)"/>
+      <ellipse cx="700" cy="272" rx="44" ry="58" fill="url(#glowCore)" opacity=".8"/>
+      <circle cx="700" cy="272" r="30" fill="rgba(255,245,190,.6)" stroke="#ffe6a0" stroke-width="2.2"/>
+      <text x="700" y="286" text-anchor="middle" font-size="38" font-weight="700" fill="#c0261c"
+            style="font-family:'Songti SC','STSong','Kaiti SC','STKaiti',serif">福</text>
+    </g>
+    <!-- 木骨：四根立柱 + 上下横档 + 面板内侧细金线 -->
+    <g fill="url(#gWood)" stroke="#c9972f" stroke-width="1">
+      <rect x="616" y="194" width="5" height="156"/><rect x="650" y="194" width="4" height="156"/>
+      <rect x="746" y="194" width="4" height="156"/><rect x="779" y="194" width="5" height="156"/>
+      <rect x="616" y="194" width="168" height="5"/><rect x="616" y="345" width="168" height="5"/>
+    </g>
+    <g fill="none" stroke="#c9972f" stroke-width="1" opacity=".8">
+      <rect x="658" y="205" width="84" height="134"/><rect x="625" y="205" width="20" height="134"/><rect x="755" y="205" width="20" height="134"/>
+      <path d="M635,246 L645,272 L635,298 L625,272 Z"/><path d="M765,246 L775,272 L765,298 L755,272 Z"/>
+    </g>
+    <!-- 宝顶与攒尖顶 -->
+    <circle cx="700" cy="143" r="3.5" fill="#e3c473"/>
+    <rect x="697" y="146" width="6" height="9" fill="#c9972f"/>
+    <circle cx="700" cy="158" r="5.5" fill="url(#gGold)" stroke="#8a5f16" stroke-width="1"/>
+    <path d="M642,176 Q670,166 700,165 Q730,166 758,176 L790,197 Q768,190 748,192 L652,192 Q632,190 610,197 Z" fill="url(#gWood)" stroke="#8a5f16" stroke-width="1.2"/>
+    <path d="M610,197 Q632,190 652,192 L748,192 Q768,190 790,197" fill="none" stroke="#e3c473" stroke-width="2"/>
+    <path d="M652,192 L748,192" stroke="#e3c473" stroke-width="1.2"/>
+    <!-- 底座 -->
+    <path d="M652,350 L748,350 Q768,354 790,364 L758,382 Q730,388 700,388 Q670,388 642,382 L610,364 Q632,354 652,350 Z" fill="url(#gWood)" stroke="#8a5f16" stroke-width="1.2"/>
+    <path d="M610,364 Q632,354 652,350 L748,350 Q768,354 790,364" fill="none" stroke="#e3c473" stroke-width="2"/>
+    <!-- 流苏 -->
+    <g id="tassel">
+      <line x1="700" y1="388" x2="700" y2="396" stroke="#d9b45c" stroke-width="2"/>
+      <circle cx="700" cy="400" r="5.5" fill="#d9b45c"/>
+      <rect x="690" y="406" width="20" height="5" rx="2" fill="#e3c473"/>
+      <g stroke="#d9212b" stroke-width="1.8" stroke-linecap="round">
+        <path d="M700,411 L670,460"/><path d="M700,411 L682,466"/><path d="M700,411 L692,470"/><path d="M700,411 L700,472"/>
+        <path d="M700,411 L708,470"/><path d="M700,411 L718,466"/><path d="M700,411 L730,460"/>
+      </g>
+      <g stroke="#f5a0a0" stroke-width=".8" opacity=".6"><path d="M700,411 L682,466"/><path d="M700,411 L718,466"/></g>
+    </g>
+    <!-- 两侧小穗 -->
+    <g stroke="#d1262e" stroke-width="1.5" stroke-linecap="round" fill="#d9b45c">
+      <line x1="628" y1="372" x2="628" y2="384"/><circle cx="628" cy="386" r="3" stroke="none"/>
+      <path d="M628,389 L622,414"/><path d="M628,389 L628,418"/><path d="M628,389 L634,414"/>
+      <line x1="772" y1="372" x2="772" y2="384"/><circle cx="772" cy="386" r="3" stroke="none"/>
+      <path d="M772,389 L766,414"/><path d="M772,389 L772,418"/><path d="M772,389 L778,414"/>
+    </g>
+  </g>
+  <g id="smoke"></g>
+
+  <!-- 石桌与古琴 -->
+  <g id="table">
+    <polygon points="140,560 650,560 690,650 100,650" fill="#4a4f66" stroke="#2b2e42" stroke-width="2"/>
+    <rect x="100" y="650" width="590" height="66" fill="#2f3349"/>
+    <rect x="100" y="704" width="590" height="12" fill="#1f2234"/>
+    <rect x="160" y="568" width="470" height="72" rx="14" fill="url(#qinWood)" stroke="#150a04" stroke-width="2"/>
+    <g stroke="#5c351a" stroke-width="1" opacity=".6" fill="none">
+      <path d="M180,584 Q400,580 650,586"/><path d="M180,600 Q400,606 650,600"/><path d="M180,618 Q400,614 650,622"/><path d="M180,632 Q400,636 650,630"/>
+    </g>
+    <rect x="172" y="574" width="6" height="60" rx="2" fill="#120803"/>
+    <g id="hui" fill="#d9b45c"></g>
+    <g id="qin"></g>
+  </g>
+
+  <!-- 梅枝 -->
+  <g id="branch" fill="none" stroke="#2b1d17" stroke-linecap="round">
+    <path d="M-10,30 C120,50 200,90 290,70 S430,130 470,150" stroke-width="7"/>
+    <path d="M170,62 C200,110 240,140 250,190" stroke-width="4"/>
+    <path d="M290,70 C330,60 360,30 380,-5" stroke-width="4"/>
+    <path d="M400,110 C430,150 420,190 440,215" stroke-width="3"/>
+    <path d="M80,40 C70,20 60,10 40,-5" stroke-width="3"/>
+  </g>
+  <g id="blossoms"></g>
+
+  <g id="petals"></g>
+  <g id="windLines" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity="0">
+    <path d="M-60,300 C140,290 240,316 460,304 S760,280 960,300"/>
+    <path d="M-60,380 C160,372 300,396 520,384 S820,360 1000,382"/>
+    <path d="M-60,470 C120,462 260,486 440,474 S740,452 930,472"/>
+    <path d="M-60,540 C180,532 320,556 560,544 S840,522 1040,542"/>
+  </g>
+
+  <rect width="1200" height="720" fill="url(#vig)" pointer-events="none"/>
+</svg>
+
+<aside id="panel">
+  <h1>一院清风</h1>
+  <div class="sub">掌控板 2.0 · 古院互动</div>
+  <div class="status" id="statusBox"><i></i><span id="status">未连接掌控板</span></div>
+  <div class="btns">
+    <button id="btnConnect" class="primary">连接掌控板</button>
+    <button id="btnDemo">演示模式</button>
+    <button id="btnFlash" hidden title="重新写入 pinpong 固件，会覆盖板内现有程序">重写固件</button>
+    <button id="btnDisconnect" hidden>断开</button>
+  </div>
+  <div id="flashBox" hidden><div class="row"><span>写入固件<em>请勿拔线</em></span><b id="vFlash">0%</b></div>
+    <div class="bar"><i id="barFlash"></i></div></div>
+
+  <div class="row"><span>光线<em>照亮即点灯 · 0–4095</em></span><b id="vLight">--</b></div>
+  <div class="bar"><i id="barLight"></i><span class="mark" style="left:48.8%" title="点灯阈值 2000"></span></div>
+  <div class="row"><span>风<em>声音越大风越大</em></span><b id="vWind">--</b></div>
+  <div class="bar"><i id="barWind"></i><span class="mark" style="left:70%" title="吹灭阈值 700，需持续 1 秒"></span></div>
+  <div class="row"><span>灯笼</span><b id="vLamp">未点亮</b></div>
+
+  <div class="pads" id="pads"></div>
+  <div class="tip">触摸键 P Y T H O N = 弹琴 · 手电照光线传感器 = 点灯 · 对麦克风大声喊 = 起风，风太大会吹灭（灭后先移开手电再照一次）</div>
+
+  <div id="demoCtl" hidden>
+    <label>光线<input id="slLight" type="range" min="0" max="4095" value="120"></label>
+    <label>风　<input id="slWind" type="range" min="0" max="1000" value="0"></label>
+    <div class="preset">
+      <button data-p="light">照亮灯笼</button><button data-p="wind">起风</button><button data-p="gust">一阵狂风</button><button data-p="calm">风停</button>
+    </div>
+  </div>
+
+  <pre id="log"></pre>
+</aside>
+<div id="toast"></div>
+
+<script src="assets/vendor.js"></script>
+<script src="assets/firmware.js"></script>
+<script src="flash.js"></script>
+<script src="board-link.js"></script>
+<script>
+(() => {
+  'use strict';
+  window.addEventListener('error', e => console.error('页面脚本出错：', e.message));
+  const $ = id => document.getElementById(id);
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const mk = (t, a) => { const e = document.createElementNS(SVGNS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const deg = r => (r * 180 / Math.PI).toFixed(2);
+
+  // ---------- 参数（板子数据范围见 references/protocol.md） ----------
+  const PADS = ['P', 'Y', 'T', 'H', 'O', 'N'];
+  const NAMES = ['宫', '商', '角', '徵', '羽', '清宫'];
+  const NOTES = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25];   // C 调五声音阶
+  const TOUCH_T = 50;        // 触摸焊盘 < 50 视为触摸
+  const TOUCH_OFF = 70;      // 回差：> 70 才视为松开
+  const LIGHT_ON = 2000;     // 光照 > 2000 点灯（0–4095）
+  const WIND_OUT = 700;      // 风 > 700（0–1000）
+  const WIND_HOLD = 1000;    // 且持续 1 秒才吹灭
+  const WIND_MAX = 1000;
+
+  const S = {
+    mode: 'idle',            // idle | connecting | live | no-data | flashing | reconnecting | error | demo
+    light: 0, mic: 0, wind: 0,
+    touch: [false, false, false, false, false, false],
+    touchRun: [0, 0, 0, 0, 0, 0],
+    demoTouch: [90, 90, 90, 90, 90, 90],
+    lit: false, glow: 0, angle: 0, av: 0,
+    lightArmed: true, overSince: 0,
+    frames: 0,
+  };
+
+  // ---------- 日志 / 提示 ----------
+  const logEl = $('log');
+  function log(msg, kind = '') {
+    const d = document.createElement('div');
+    if (kind) d.className = kind;
+    d.textContent = `[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] ${msg}`;
+    logEl.appendChild(d);
+    while (logEl.children.length > 4) logEl.removeChild(logEl.firstChild);
+  }
+  let toastTimer = 0;
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  // ---------- 声音：Karplus-Strong 拨弦，无需音频文件 ----------
+  let actx = null, master = null;
+  function audio() {
+    if (actx) return actx;
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    master = actx.createGain(); master.gain.value = 0.75; master.connect(actx.destination);
+    const delay = actx.createDelay(1); delay.delayTime.value = 0.13;
+    const fb = actx.createGain(); fb.gain.value = 0.28;
+    const wet = actx.createGain(); wet.gain.value = 0.22;
+    master.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(actx.destination);
+    return actx;
+  }
+  const ensureAudio = () => { if (actx && actx.state === 'suspended') actx.resume(); };
+  document.addEventListener('pointerdown', () => { if (!actx) { try { audio(); } catch {} } else ensureAudio(); });
+
+  const stringCache = {};
+  function pluck(i) {
+    let ctx; try { ctx = audio(); } catch { return; }
+    if (ctx.state === 'suspended') ctx.resume();
+    let buf = stringCache[i];
+    if (!buf) {
+      const sr = ctx.sampleRate, N = Math.round(sr / NOTES[i]), len = Math.floor(sr * 2.8);
+      buf = ctx.createBuffer(1, len, sr);
+      const d = buf.getChannelData(0), ring = new Float32Array(N);
+      for (let k = 0; k < N; k++) ring[k] = Math.random() * 2 - 1;
+      let idx = 0;
+      for (let k = 0; k < len; k++) {
+        const cur = ring[idx], nxt = ring[(idx + 1) % N];
+        ring[idx] = (cur + nxt) * 0.5 * 0.9965; d[k] = cur; idx = (idx + 1) % N;
+      }
+      stringCache[i] = buf;
+    }
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const g = ctx.createGain(); g.gain.value = 0.65;
+    src.connect(g); g.connect(master); src.start();
+    strings[i].amp = 7;
+  }
+
+  // ---------- 场景元素 ----------
+  const stars = $('stars');
+  for (let i = 0; i < 80; i++) {
+    const c = mk('circle', { cx: (Math.random() * 1200).toFixed(0), cy: (Math.random() * 230).toFixed(0),
+      r: (0.5 + Math.random() * 1.1).toFixed(2), fill: '#fff', 'fill-opacity': (0.35 + Math.random() * 0.6).toFixed(2) });
+    c.setAttribute('class', 'star');
+    c.style.animationDuration = (2 + Math.random() * 4).toFixed(2) + 's';
+    c.style.animationDelay = (-Math.random() * 4).toFixed(2) + 's';
+    stars.appendChild(c);
+  }
+  [[120, 44, 7], [165, 56, 8], [205, 78, 6], [250, 72, 8], [292, 66, 7], [330, 58, 6], [362, 36, 7], [380, 6, 5],
+   [215, 108, 7], [238, 142, 6], [248, 186, 7], [405, 112, 6], [428, 150, 7], [420, 192, 5], [440, 214, 6],
+   [95, 36, 6], [60, 26, 5], [40, -4, 5], [300, 95, 5], [350, 120, 5], [140, 60, 4], [270, 50, 4]].forEach(([x, y, r]) => {
+    const g = mk('g', { transform: `translate(${x} ${y})` });
+    for (let k = 0; k < 5; k++) g.appendChild(mk('circle', { cx: 0, cy: -r * 0.7, r: r * 0.62, fill: k % 2 ? '#f3b3c6' : '#fbd3de', transform: `rotate(${k * 72})` }));
+    g.appendChild(mk('circle', { r: r * 0.3, fill: '#c2185b' }));
+    $('blossoms').appendChild(g);
+  });
+
+  for (let x = 660; x <= 1190; x += 34) {   // 檐口瓦当
+    const y = 102 - (x - 660) * (22 / 530);
+    $('tileEnds').appendChild(mk('circle', { cx: x, cy: y.toFixed(1), r: 6 }));
+  }
+
+  const hui = $('hui');
+  for (let k = 0; k < 13; k++) hui.appendChild(mk('circle', { cx: 250 + k * 25.8, cy: 607.5, r: 2.6 }));
+
+  // 古琴六弦：P Y T H O N → 宫 商 角 徵 羽 清宫
+  const strings = [];
+  for (let i = 0; i < 6; i++) {
+    const y = 580 + i * 11;
+    const s = mk('path', { d: `M170,${y} L622,${y}`, stroke: '#eee1b4', 'stroke-width': 1.6, fill: 'none', 'stroke-linecap': 'round' });
+    $('qin').appendChild(s);
+    const hit = mk('line', { x1: 170, y1: y, x2: 622, y2: y, stroke: 'transparent', 'stroke-width': 11, cursor: 'pointer' });
+    hit.addEventListener('pointerdown', e => { e.preventDefault(); pluck(i); S.demoTouch[i] = 0; setTimeout(() => S.demoTouch[i] = 90, 220); });
+    $('qin').appendChild(hit);
+    const label = mk('text', { x: 604, y: y + 3.8, 'font-size': 9.5, fill: '#f0cc78', 'text-anchor': 'middle',
+      style: "font-family:'Songti SC','STSong','Kaiti SC',serif" });
+    label.textContent = `${PADS[i]}·${NAMES[i]}`;
+    $('qin').appendChild(label);
+    strings.push({ el: s, y, amp: 0, ph: Math.random() * 6 });
+  }
+
+  const padEls = PADS.map(p => { const sp = document.createElement('span'); sp.className = 'pad'; sp.textContent = p; $('pads').appendChild(sp); return sp; });
+
+  const petals = [];
+  const PETAL = 'M0,-4 C4,-4 5,0 0,4 C-5,0 -4,-4 0,-4Z';
+  function resetPetal(p, first) {
+    p.x = Math.random() * 700 - 60; p.y = first ? Math.random() * 600 : -10 - Math.random() * 60;
+    p.vx = 8 + Math.random() * 14; p.vy = 22 + Math.random() * 26; p.r = Math.random() * 360; p.vr = (Math.random() - 0.5) * 90;
+    p.s = 0.7 + Math.random() * 0.7; p.ph = Math.random() * 6.28;
+  }
+  for (let i = 0; i < 26; i++) {
+    const p = {}; resetPetal(p, true);
+    p.el = mk('path', { d: PETAL, fill: '#f6b8c8', opacity: 0.9 });
+    $('petals').appendChild(p.el); petals.push(p);
+  }
+
+  const smoke = [];
+  function puffSmoke() {
+    const cx = 700 + Math.sin(S.angle) * 190, cy = 108 + Math.cos(S.angle) * 164;   // 灯笼当前位置
+    for (let i = 0; i < 9; i++) {
+      const el = mk('circle', { cx, cy, r: 4, fill: '#cfd3e6', opacity: 0 });
+      $('smoke').appendChild(el);
+      smoke.push({ el, x: cx - 10 + Math.random() * 20, y: cy - 7 + Math.random() * 15, vx: (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 25, r: 4, life: 0, max: 1.6 + Math.random() * 0.8 });
+    }
+  }
+
+  // ---------- 灯笼逻辑 ----------
+  function lightLantern() {
+    S.lit = true; S.overSince = 0;
+    $('vLamp').textContent = '灯火通明';
+    toast('灯 点 亮 了'); log('灯笼点亮', 'ok');
+  }
+  function blowOut() {
+    S.lit = false; S.overSince = 0; puffSmoke();
+    $('vLamp').textContent = '被风吹灭了';
+    toast('呼 —— 灯火被风吹灭了'); log('风太大，灯笼被吹灭', 'warn');
+  }
+
+  // ---------- 传感器数据（BoardLink 已把 38 字节帧解析成字段对象） ----------
+  function applyFrame(f) {
+    S.light = f.light;           // 0–4095
+    S.mic = f.mic;               // 声音强度，安静时为 0
+    S.frames++;
+    for (let i = 0; i < 6; i++) {
+      // 消抖：带回差（<50 算按下、>70 才算松开），且连续 2 帧一致才改变状态
+      const v = f.touch[PADS[i]];
+      S.touchRun[i] = S.touch[i] ? (v > TOUCH_OFF ? S.touchRun[i] + 1 : 0) : (v < TOUCH_T ? S.touchRun[i] + 1 : 0);
+      if (S.touchRun[i] >= 2) { S.touch[i] = !S.touch[i]; S.touchRun[i] = 0; if (S.touch[i]) pluck(i); }   // 按下瞬间拨弦一次
+    }
+    // 光线：超过阈值点亮；灭后需要先暗下来再照一次才会重新点亮
+    if (S.light > LIGHT_ON) { if (S.lightArmed) { S.lightArmed = false; if (!S.lit) lightLantern(); } }
+    else if (S.light < LIGHT_ON * 0.75) S.lightArmed = true;
+  }
+
+  // ---------- 主循环：风、摆动、渲染 ----------
+  const lantern = $('lantern'), glowLayers = $('glowLayers'), lampOn = $('lampOn'), lampOff = $('lampOff'),
+        ambient = $('ambient'), tassel = $('tassel'), bamboo = $('bamboo'),
+        branch = $('branch'), windLines = $('windLines');
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
+
+    // 风：来得快、去得慢
+    const target = clamp(S.mic / WIND_MAX, 0, 1);
+    S.wind += (target - S.wind) * (target > S.wind ? 0.5 : 0.12);
+    if (S.lit) {
+      if (S.wind * WIND_MAX > WIND_OUT) {
+        if (!S.overSince) { S.overSince = now; $('vLamp').textContent = '风中摇曳…'; }
+        else if (now - S.overSince > WIND_HOLD) blowOut();
+      } else if (S.overSince) { S.overSince = 0; $('vLamp').textContent = '灯火通明'; }
+    }
+
+    // 单摆：重力回复 + 阻尼 + 风的湍流
+    const turb = Math.sin(t * 2.9) + 0.6 * Math.sin(t * 4.7 + 1.3) + 0.8 * Math.sin(t * 1.1 + 0.4);
+    S.av += (-14 * Math.sin(S.angle) - 1.5 * S.av + S.wind * turb * 16 + Math.sin(t * 0.7) * 0.6) * dt;
+    S.angle = clamp(S.angle + S.av * dt, -1.1, 1.1);
+    S.glow += ((S.lit ? 1 : 0) - S.glow) * Math.min(1, dt * (S.lit ? 4 : 3));
+
+    lantern.setAttribute('transform', `rotate(${deg(S.angle)} 700 108)`);
+    const flick = 0.94 + 0.06 * Math.sin(t * 23) + 0.04 * Math.sin(t * 37 + 1);   // 灯光轻微闪烁
+    glowLayers.setAttribute('opacity', (S.glow * flick).toFixed(3));
+    lampOn.setAttribute('opacity', S.glow.toFixed(3));
+    lampOff.setAttribute('opacity', (1 - S.glow).toFixed(3));
+    ambient.setAttribute('opacity', (S.glow * 0.8).toFixed(3));
+    tassel.setAttribute('transform', `rotate(${(Math.sin(t * 5) * S.wind * 10).toFixed(2)} 700 390)`);
+
+    // 竹与梅枝随风
+    const sway = Math.sin(t * 2.2) * S.wind;
+    bamboo.setAttribute('transform', `translate(-90 -6) translate(1000 254) skewX(${(-S.wind * 7 - sway * 3).toFixed(2)}) translate(-1000 -254)`);
+    branch.setAttribute('transform', `rotate(${(sway * 2.2).toFixed(2)} 0 0)`);
+    windLines.setAttribute('opacity', Math.max(0, S.wind - 0.22) * 0.6 > 0.02 ? (Math.max(0, S.wind - 0.22) * 0.6).toFixed(2) : '0');
+
+    // 琴弦振动
+    for (const s of strings) {
+      if (s.amp > 0.05) { s.amp *= Math.exp(-dt * 2.6); s.el.setAttribute('d', `M170,${s.y} Q396,${(s.y + Math.sin(t * 48 + s.ph) * s.amp).toFixed(2)} 622,${s.y}`); }
+      else if (s.amp) { s.amp = 0; s.el.setAttribute('d', `M170,${s.y} L622,${s.y}`); }
+    }
+
+    // 花瓣
+    for (const p of petals) {
+      p.x += (p.vx + S.wind * (150 + p.s * 120) + Math.sin(t * 2 + p.ph) * 18) * dt;
+      p.y += p.vy * dt + Math.sin(t * 1.5 + p.ph) * 10 * dt;
+      p.r += p.vr * dt;
+      if (p.x > 1240 || p.y > 740 || p.x < -40) resetPetal(p, false);
+      p.el.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.r.toFixed(0)}) scale(${p.s})`);
+    }
+
+    // 烟
+    for (let i = smoke.length - 1; i >= 0; i--) {
+      const s = smoke[i]; s.life += dt;
+      s.x += (s.vx + S.wind * 160) * dt; s.y += s.vy * dt; s.r += 14 * dt;
+      const k = s.life / s.max;
+      if (k >= 1) { s.el.remove(); smoke.splice(i, 1); continue; }
+      s.el.setAttribute('cx', s.x.toFixed(1)); s.el.setAttribute('cy', s.y.toFixed(1));
+      s.el.setAttribute('r', s.r.toFixed(1)); s.el.setAttribute('opacity', (0.55 * (1 - k)).toFixed(2));
+    }
+
+    // 面板
+    $('vLight').textContent = S.mode === 'idle' ? '--' : S.light;
+    $('vWind').textContent = S.mode === 'idle' ? '--' : Math.round(S.wind * WIND_MAX);
+    $('barLight').style.width = (S.light * 100 / 4095).toFixed(1) + '%';
+    $('barWind').style.width = (S.wind * 100).toFixed(1) + '%';
+    for (let i = 0; i < 6; i++) padEls[i].classList.toggle('on', S.touch[i]);
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // ---------- 串口与固件：连接、检测、询问写入、重连都由 BoardLink 处理 ----------
+  let link = null;
+  function setUI() {
+    const box = $('statusBox'); box.className = 'status' + (S.mode === 'live' ? ' live' : S.mode === 'demo' ? ' demo' : '');
+    $('status').textContent = ({
+      idle: '未连接掌控板', connecting: '正在连接掌控板…', live: '掌控板已连接 · 实时数据',
+      'no-data': '已连接，但读不到数据', flashing: '正在写入固件…', reconnecting: '固件写入完成，正在重新连接…',
+      error: '出错，可重新连接', demo: '演示模式（无硬件）', unsupported: '此浏览器不支持 Web Serial',
+    })[S.mode];
+    const busy = S.mode === 'connecting' || S.mode === 'flashing' || S.mode === 'reconnecting';
+    $('btnConnect').hidden = !['idle', 'no-data', 'error', 'unsupported'].includes(S.mode);
+    $('btnDemo').hidden = !['idle', 'unsupported'].includes(S.mode);
+    $('btnDisconnect').hidden = S.mode === 'idle' || S.mode === 'demo' || busy;
+    $('btnFlash').hidden = !(S.mode === 'live' || S.mode === 'no-data');
+    $('btnFlash').disabled = !BoardFlash.ready();
+    $('demoCtl').hidden = S.mode !== 'demo';
+    $('flashBox').hidden = S.mode !== 'flashing';
+    if (S.mode !== 'live') $('vLamp').textContent = S.lit ? '灯火通明' : '未点亮';
+  }
+  function onStatus(name, info) {
+    if (name === 'no-data' && info.skipped) log('已跳过写入固件，可点「重写固件」再试', 'warn');
+    if (name === 'error') log('失败原因：' + (info.message || '未知'), 'err');
+    S.mode = name === 'ready' ? 'live' : name;
+    if (name === 'flashing') { $('vFlash').textContent = (info.progress || 0) + '%'; $('barFlash').style.width = (info.progress || 0) + '%'; }
+    if (name !== 'live' && name !== 'ready') { resetSensors(); }
+    setUI();
+  }
+  function resetSensors() { S.mic = 0; S.light = 0; S.touch.fill(false); S.touchRun.fill(0); }
+
+  async function connect() {
+    stopDemo(); resetSensors(); S.lit = false;
+    $('btnConnect').disabled = true;
+    try {
+      link = await BoardLink.connect({
+        onFrame: applyFrame, onStatus, onLog: log,
+        onVersion: v => log('板子固件：' + v.name + ' ' + v.text, 'ok'),
+      });
+    } catch (e) {
+      if (S.mode !== 'unsupported') { S.mode = 'idle'; log('没有连上掌控板：' + (e.message || e), 'warn'); }
+      setUI();
+    }
+    $('btnConnect').disabled = !('serial' in navigator);
+  }
+  async function disconnect() {
+    await link?.disconnect(); link = null;
+    S.mode = 'idle'; resetSensors(); S.lit = false; setUI(); log('已断开掌控板');
+  }
+  window.addEventListener('beforeunload', () => { try { link?.disconnect(); } catch {} });
+
+  // ---------- 演示模式：合成帧走同一条解析路径 ----------
+  let demoTimer = null;
+  function startDemo() {
+    stopDemo(); ensureAudio();
+    S.mode = 'demo'; setUI();
+    log('演示模式：拖动滑块模拟光线与风，点击琴弦演奏');
+    demoTimer = setInterval(() => {
+      const light = +$('slLight').value, mic = +$('slWind').value;
+      const d = new Array(35).fill(0); d[0] = 0x0A;   // F0 0D + 35 字节 + F7 = 38 字节，与固件一致
+      for (let i = 0; i < 6; i++) { const v = S.demoTouch[i] + Math.round(Math.random() * 6); d[3 + i * 2] = v & 0x7f; d[4 + i * 2] = (v >> 7) & 0x7f; }
+      d[16] = mic & 0x7f; d[17] = (mic >> 7) & 0x7f;
+      d[18] = light & 0x7f; d[19] = (light >> 7) & 0x7f;
+      const f = BoardLink.decode(Uint8Array.from([0xF0, 0x0D, ...d, 0xF7])); if (f) applyFrame(f);
+    }, 55);   // ≈18 帧/秒，与固件一致
+  }
+  function stopDemo() { if (demoTimer) { clearInterval(demoTimer); demoTimer = null; } }
+
+  // ---------- 事件 ----------
+  if (!('serial' in navigator)) {
+    $('btnConnect').disabled = true;
+    log('此浏览器不支持 Web Serial，可用「演示模式」体验，连板子请用桌面版 Chrome / Edge', 'warn');
+  }
+  $('btnConnect').addEventListener('click', connect);
+  $('btnDisconnect').addEventListener('click', disconnect);
+  $('btnFlash').addEventListener('click', () => link?.flash());
+  $('btnDemo').addEventListener('click', startDemo);
+  let gustTimer = 0;
+  $('demoCtl').addEventListener('click', e => {
+    const p = e.target.dataset && e.target.dataset.p; if (!p) return;
+    clearInterval(gustTimer);
+    if (p === 'light') $('slLight').value = 3200;
+    else if (p === 'wind') $('slWind').value = 420;
+    else if (p === 'calm') $('slWind').value = 0;
+    else if (p === 'gust') {  // 狂风：先猛后歇
+      let n = 0; $('slWind').value = 880;
+      gustTimer = setInterval(() => { $('slWind').value = Math.round(860 + Math.random() * 120); if (++n > 22) { $('slWind').value = 120; clearInterval(gustTimer); } }, 55);
+    }
+  });
+
+  // 调试钩子：控制台可 __cy.light() / __cy.blow() / __cy.wind(0.8)
+  window.__cy = { state: S, light: () => lightLantern(), blow: () => blowOut(),
+    wind: v => { $('slWind').value = Math.round(clamp(v, 0, 1) * WIND_MAX); },
+    shine: v => { $('slLight').value = Math.round(clamp(v, 0, 1) * 4095); } };
+
+  // 地址栏预设，便于直接打开某个画面：index.html#demo&light=3200&wind=400
+  const h = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+  if ('light' in h) $('slLight').value = clamp(+h.light || 0, 0, 4095);
+  if ('wind' in h) $('slWind').value = clamp(+h.wind || 0, 0, WIND_MAX);
+  if ('demo' in h) startDemo();
+  log('页面就绪：连接掌控板，或点「演示模式」');
+})();
+</script>
+</body>
+</html>
