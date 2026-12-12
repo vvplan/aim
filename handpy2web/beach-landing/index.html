@@ -1,0 +1,2318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>抢滩登陆 · 掌控板体感炮台</title>
+<style>
+:root{
+  --ink:#e9f1f8; --dim:#8ba0b6; --line:rgba(140,175,205,.18);
+  --amber:#ffb347; --teal:#3ddbc4; --red:#ff5f57; --blue:#69b7ff;
+  --panel:rgba(7,15,24,.78);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#050a12;color:var(--ink);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  user-select:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+
+/* ---------- 顶栏 ---------- */
+.bar{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;align-items:center;gap:10px;
+  padding:8px 14px;background:linear-gradient(180deg,rgba(4,9,15,.92),rgba(4,9,15,.45));
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+.brand b{font-size:15px}
+.brand .sub{font-weight:400;font-size:12px;color:var(--dim);letter-spacing:.02em}
+.dot{width:8px;height:8px;border-radius:50%;background:#5b6b7c;box-shadow:0 0 0 3px rgba(91,107,124,.15);
+  transition:background .2s,box-shadow .2s;flex:none}
+.dot.on{background:var(--teal);box-shadow:0 0 0 3px rgba(61,219,196,.18),0 0 12px var(--teal)}
+.dot.wait{background:var(--amber);box-shadow:0 0 0 3px rgba(255,179,71,.18);animation:pulse 1s infinite}
+.dot.err{background:var(--red);box-shadow:0 0 0 3px rgba(255,95,87,.18)}
+@keyframes pulse{50%{opacity:.35}}
+#status{flex:1;min-width:120px;font-size:12.5px;color:var(--dim);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+select,button{font:inherit;font-size:12.5px;border-radius:8px;border:1px solid var(--line);
+  background:rgba(255,255,255,.05);color:var(--ink);padding:6px 11px;cursor:pointer;
+  transition:background .15s,border-color .15s,transform .08s}
+select{padding:6px 6px}
+button:hover:not(:disabled){background:rgba(255,255,255,.12);border-color:rgba(160,200,235,.4)}
+button:active:not(:disabled){transform:translateY(1px)}
+button.primary{background:linear-gradient(180deg,#ffc061,#f09a24);color:#231402;border-color:#ffc061;
+  font-weight:700}
+button.primary:hover:not(:disabled){background:linear-gradient(180deg,#ffd089,#ffab33)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.icon{padding:6px 9px;min-width:34px}
+
+/* ---------- 提示条 ---------- */
+.tip{position:fixed;top:58px;left:50%;transform:translateX(-50%);z-index:58;max-width:min(760px,94vw);
+  padding:9px 15px;border-radius:10px;border:1px solid #6b4f1c;
+  background:linear-gradient(180deg,rgba(60,42,12,.96),rgba(42,29,8,.96));color:#ffdca6;
+  font-size:12.5px;line-height:1.6;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.tip a{color:#ffd07a;font-weight:700}
+
+/* ---------- HUD ---------- */
+.hud{position:fixed;z-index:20;pointer-events:none;font-variant-numeric:tabular-nums}
+.hud-mid{top:66px;left:50%;transform:translateX(-50%);text-align:center}
+.wave{font-size:11px;letter-spacing:.28em;color:var(--amber);text-transform:uppercase}
+.score{font:700 34px/1.1 var(--mono);letter-spacing:.02em;
+  text-shadow:0 2px 18px rgba(255,170,60,.35)}
+.score small{font-size:12px;color:var(--dim);letter-spacing:.1em;font-weight:400;margin-left:6px}
+
+.hud-bl{left:16px;bottom:16px;width:250px}
+.hp{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.hp .tag{font:700 11px/1 var(--mono);letter-spacing:.16em;color:var(--dim)}
+.bar-bg{flex:1;height:9px;border-radius:5px;background:rgba(255,255,255,.1);
+  overflow:hidden;border:1px solid rgba(255,255,255,.09)}
+.bar-fg{height:100%;width:100%;border-radius:4px;transition:width .18s ease-out;
+  background:linear-gradient(90deg,#3ddbc4,#7ef0d6)}
+.bar-fg.low{background:linear-gradient(90deg,#ff5f57,#ff9a4a)}
+.hpnum{font:700 13px var(--mono);min-width:30px;text-align:right}
+
+.hud-bc{bottom:16px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:auto}
+.chips{display:flex;gap:6px;justify-content:center;margin-bottom:7px}
+.chip{font-size:11.5px;padding:4px 10px;border-radius:7px;border:1px solid var(--line);
+  background:rgba(6,14,22,.7);color:var(--dim);cursor:pointer;transition:.15s;white-space:nowrap}
+.chip.on{color:#20140a;background:linear-gradient(180deg,#ffc061,#f09a24);border-color:#ffc061;
+  font-weight:700;box-shadow:0 4px 16px rgba(240,154,36,.35)}
+.chip i{font-style:normal;opacity:.6;margin-right:4px}
+.ammo{font:700 13px var(--mono);color:#ffe6bd;letter-spacing:.08em}
+.ammo span{color:var(--dim);font-weight:400}
+.heat{width:190px;height:4px;margin:6px auto 0;border-radius:3px;background:rgba(255,255,255,.1);
+  overflow:hidden;opacity:0;transition:opacity .2s}
+.heat.show{opacity:1}
+.heat i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd479,#ff5f57);
+  transition:width .08s linear}
+
+.hud-br{right:16px;bottom:16px;text-align:center}
+#radar{width:132px;height:132px;display:block;filter:drop-shadow(0 6px 20px rgba(0,0,0,.55))}
+.radar-lbl{font:10px var(--mono);letter-spacing:.2em;color:var(--dim);margin-top:4px}
+
+/* ---------- 控制器面板 ---------- */
+.panel{position:fixed;right:14px;top:64px;z-index:56;width:236px;border-radius:12px;
+  border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(10px);
+  box-shadow:0 14px 40px rgba(0,0,0,.5);overflow:hidden;font-size:12px}
+.panel-h{display:flex;align-items:center;justify-content:space-between;padding:8px 11px;
+  border-bottom:1px solid var(--line);font-weight:700;font-size:11.5px;letter-spacing:.14em;
+  color:var(--dim);text-transform:uppercase}
+.panel-h button{padding:1px 7px;font-size:12px;line-height:1.3}
+.panel-b{padding:7px 11px 10px;max-height:min(62vh,520px);overflow:auto}
+.panel.min .panel-b{display:none}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3.5px 0;
+  font-size:11.5px;color:var(--dim)}
+.row b{color:var(--ink);font:600 12px var(--mono);font-variant-numeric:tabular-nums}
+.row .pill{font:600 10.5px var(--mono);padding:1px 7px;border-radius:5px;
+  background:rgba(255,255,255,.08);color:var(--dim)}
+.row .pill.on{background:rgba(61,219,196,.2);color:var(--teal);box-shadow:0 0 0 1px rgba(61,219,196,.35) inset}
+.row .pill.a{background:rgba(255,179,71,.2);color:var(--amber);box-shadow:0 0 0 1px rgba(255,179,71,.35) inset}
+input[type=range]{-webkit-appearance:none;width:96px;height:3px;border-radius:3px;
+  background:rgba(255,255,255,.16);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;
+  border-radius:50%;background:var(--amber);cursor:pointer;box-shadow:0 0 8px rgba(255,179,71,.6)}
+.btns{display:flex;gap:6px;padding-top:6px}
+.btns button{flex:1;padding:4px 0;font-size:11px}
+.btns button.on{background:rgba(255,179,71,.22);color:var(--amber);border-color:rgba(255,179,71,.45)}
+.hintline{margin-top:7px;padding-top:7px;border-top:1px dashed var(--line);
+  font-size:11px;color:var(--dim);line-height:1.5}
+#log{height:64px;overflow-y:auto;margin-top:6px;padding:6px 7px;border-radius:7px;
+  background:rgba(0,0,0,.4);font:10.5px/1.65 var(--mono);color:#9db3c7}
+#log .err{color:#ff9a8f}#log .ok{color:#7fe0b0}#log .warn{color:#ffcc7a}
+
+/* ---------- 遮罩层 ---------- */
+.overlay{position:fixed;inset:0;z-index:40;display:none;place-items:center;
+  background:radial-gradient(circle at 50% 42%,rgba(8,20,34,.72),rgba(2,6,11,.94));
+  backdrop-filter:blur(3px);padding:20px}
+.overlay.show{display:grid}
+.card{width:min(560px,94vw);border-radius:18px;padding:30px 32px 26px;text-align:center;
+  border:1px solid rgba(255,179,71,.28);
+  background:linear-gradient(180deg,rgba(16,28,42,.97),rgba(8,14,22,.98));
+  box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.03) inset}
+.kicker{font:700 10px var(--mono);letter-spacing:.34em;color:var(--amber);opacity:.85;
+  margin-bottom:10px}
+.card h1{margin:0 0 10px;font-size:44px;letter-spacing:.14em;font-weight:800;
+  background:linear-gradient(180deg,#fff,#ffb347 78%);-webkit-background-clip:text;
+  background-clip:text;color:transparent;text-shadow:0 12px 40px rgba(255,150,40,.28)}
+.card p{margin:0 0 16px;color:#b9cadb;font-size:13.5px;line-height:1.75}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 20px}
+.key{border:1px solid var(--line);border-radius:10px;padding:11px 8px;background:rgba(255,255,255,.035)}
+.key b{display:block;font-size:12.5px;color:var(--amber);margin-bottom:3px;letter-spacing:.06em}
+.key span{font-size:11px;color:var(--dim);line-height:1.5}
+button.big{width:100%;padding:13px;font-size:15px;font-weight:800;letter-spacing:.14em;
+  border-radius:11px;background:linear-gradient(180deg,#ffc061,#ef9a22);color:#231402;
+  border:none;box-shadow:0 10px 30px rgba(240,154,36,.32)}
+button.big:hover{background:linear-gradient(180deg,#ffd089,#ffa92e)}
+.tiny{margin:14px 0 0!important;font-size:11.5px!important;color:#7d90a4!important}
+.stats{display:flex;justify-content:center;gap:34px;margin:18px 0 22px}
+.stats div{text-align:center}
+.stats b{display:block;font:800 30px var(--mono);color:#fff}
+.stats span{font-size:11px;color:var(--dim);letter-spacing:.14em}
+#toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-8px);z-index:35;
+  padding:7px 16px;border-radius:9px;background:rgba(255,179,71,.16);
+  border:1px solid rgba(255,179,71,.4);color:#ffd79a;font-size:12.5px;font-weight:600;
+  letter-spacing:.06em;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:900px){
+  .panel{width:200px}
+  .hud-bl{width:190px}
+  .card h1{font-size:32px}
+  .card{padding:22px 18px}
+  .keys{grid-template-columns:1fr}
+}
+@media (max-height:620px){
+  .panel-b{max-height:44vh}
+  .hud-mid{top:58px}
+  .score{font-size:26px}
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div class="bar">
+  <div class="brand"><span class="dot" id="statusDot"></span><b>抢滩登陆</b>
+    <span class="sub">掌控板体感炮台</span></div>
+  <div id="status" role="status">未连接 · 可用键盘鼠标试玩</div>
+  <div class="actions">
+    <select id="protocol" title="连接模式">
+      <option value="auto">自动识别</option>
+      <option value="micropython">mPython 固件</option>
+      <option value="firmata">FirmataExpress</option>
+    </select>
+    <button id="btnConnect" class="primary">连接掌控板</button>
+    <button id="btnDisconnect" hidden>断开</button>
+    <button id="btnDemo">演示数据</button>
+    <button id="btnSound" class="icon" title="音效开关">🔊</button>
+    <button id="btnHelp" class="icon" title="操作说明 / 暂停">?</button>
+  </div>
+</div>
+
+<div class="tip" id="firmwareHint" hidden>
+  已检测到掌控板，但收不到可用的传感器数据，常见原因是固件不兼容。
+  请到 <a href="https://online.mpython.cn/" target="_blank" rel="noopener noreferrer">mPython 在线平台</a>
+  选择对应板型更新固件，完成后关闭该页面再回到本页重新连接。
+</div>
+
+<div class="hud hud-mid">
+  <div class="wave" id="waveLbl">准备登陆</div>
+  <div class="score" id="scoreLbl">0<small>分</small></div>
+</div>
+
+<div class="hud hud-bl">
+  <div class="hp">
+    <span class="tag">HP</span>
+    <div class="bar-bg"><div class="bar-fg" id="hpFill"></div></div>
+    <span class="hpnum" id="hpNum">100</span>
+  </div>
+  <div class="hp">
+    <span class="tag">滩头</span>
+    <div class="bar-bg" style="height:5px"><div class="bar-fg" id="waveFill"
+      style="width:0;background:linear-gradient(90deg,#ffb347,#ffe0a8)"></div></div>
+    <span class="hpnum" id="enemyNum">0</span>
+  </div>
+</div>
+
+<div class="hud hud-bc">
+  <div class="chips" id="chips"></div>
+  <div class="ammo" id="ammoLbl">12.7mm 机枪 <span>· 无限</span></div>
+  <div class="heat" id="heatWrap"><i id="heatFill"></i></div>
+</div>
+
+<div class="hud hud-br">
+  <canvas id="radar" width="264" height="264"></canvas>
+  <div class="radar-lbl">RADAR 240m</div>
+</div>
+
+<div class="panel" id="ctl">
+  <div class="panel-h"><span>控制器</span><button id="btnCtlMin" title="收起">–</button></div>
+  <div class="panel-b">
+    <div class="row"><span>数据源</span><b id="vSource">未连接</b></div>
+    <div class="row"><span>加速度 X / Y</span><b id="vAcc">— / —</b></div>
+    <div class="row"><span>倾斜 前后 / 左右</span><b id="vTilt">— / —</b></div>
+    <div class="row"><span>按键</span>
+      <b><span class="pill" id="vA">A</span> <span class="pill" id="vB">B</span></b></div>
+    <div class="row"><span>采样率</span><b id="vRate">—</b></div>
+    <div class="row"><span>灵敏度</span><input id="sens" type="range" min="0.4" max="2" step="0.05" value="1"></div>
+    <div class="btns"><button id="invX">↕ 前后反向</button><button id="invY">↔ 左右反向</button></div>
+    <div class="hintline" id="ctlHint">未连接：方向键 / 鼠标瞄准，空格开火，Q 换武器</div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<div class="overlay show" id="overlay">
+  <div class="card" id="startScreen">
+    <div class="kicker">HANDYPY · BEACH DEFENSE</div>
+    <h1>抢滩登陆</h1>
+    <p>敌舰正从海平面压向滩头。你是最后一座岸防炮台——<br>
+       转动掌控板让炮口对准目标，别让他们靠岸。</p>
+    <div class="keys">
+      <div class="key"><b>倾斜板身</b><span>左右倾 = 转炮塔<br>前后倾 = 抬压炮口</span></div>
+      <div class="key"><b>A 键</b><span>开火<br>按住可连射</span></div>
+      <div class="key"><b>B 键</b><span>切换武器<br>机枪 / 舰炮 / 火箭</span></div>
+    </div>
+    <button class="big" id="btnStart">开始战斗</button>
+    <p class="tiny">没有掌控板也能玩：方向键或鼠标瞄准，空格开火，Q 换武器。按 A 键同样可以开始。</p>
+  </div>
+
+  <div class="card" id="overScreen" hidden>
+    <div class="kicker">滩头失守</div>
+    <h1>战斗结束</h1>
+    <div class="stats">
+      <div><b id="finalScore">0</b><span>得分</span></div>
+      <div><b id="finalWave">0</b><span>坚守波次</span></div>
+      <div><b id="finalKill">0</b><span>击毁目标</span></div>
+    </div>
+    <button class="big" id="btnRestart">再来一次</button>
+    <p class="tiny">按掌控板 A 键也可以立即重新开始。</p>
+  </div>
+
+  <div class="card" id="pauseScreen" hidden>
+    <div class="kicker">已暂停</div>
+    <h1>操作说明</h1>
+    <div class="keys">
+      <div class="key"><b>倾斜板身</b><span>左右倾 = 转炮塔<br>前后倾 = 抬压炮口</span></div>
+      <div class="key"><b>A 键</b><span>开火（可长按连射）<br>机枪会过热，注意散热</span></div>
+      <div class="key"><b>B 键</b><span>循环切换三种武器<br>舰炮 / 火箭有弹药限制</span></div>
+    </div>
+    <p class="tiny" style="margin-bottom:18px!important">
+      键盘：方向键 / WASD 瞄准 · 空格开火 · Q 换武器 · P 暂停<br>
+      连接掌控板后键盘瞄准会自动让位给体感操作。</p>
+    <button class="big" id="btnResume">继续战斗</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script>
+/* ---- board-serial.js（handpy-web 技能模板，原样内联，方便单文件交付） ---- */
+/* handpy-web transport and sensor adapters. Load as a classic script for file://. */
+(() => {
+  'use strict';
+  const encoder = new TextEncoder();
+  const touchKeys = ['P', 'Y', 'T', 'H', 'O', 'N'];
+  const rawPrompt = 'raw REPL; CTRL-B to exit';
+  const wifiRetryLog = /\bwifi:\s*(?:Reconnecting .+? \(attempt \d+\s*\/\s*\d+\)|No more AP to connect)/i;
+  const report = Uint8Array.of(0xf0, 0x0d, 0x20, 0x01, 0xf7);
+  const query = Uint8Array.of(0xf0, 0x79, 0xf7);
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  // Fixed MicroPython code. It keeps functions in RAM and takes one sample per request.
+  const sampler = `import sys as _hw_sys, os as _hw_os, time as _hw_time
+try:
+ import json as _hw_json
+except ImportError:
+ import ujson as _hw_json
+try:
+ import mpython as _hw_board
+except ImportError:
+ import mpythons as _hw_board
+_hw_name = getattr(_hw_sys.implementation, '_machine', '') or _hw_os.uname().machine
+_hw_light = getattr(_hw_board, 'light', None)
+_hw_lux = 'ltr_308' in type(_hw_light).__name__.lower() or 'mpython pro' in _hw_name.lower()
+def _hw_call(obj, name):
+ try:
+  return getattr(obj, name)()
+ except Exception:
+  return None
+def _hw_get(obj, name):
+ return _hw_call(getattr(_hw_board, obj, None), name)
+def _hw_num(value, scale=1):
+ if isinstance(value, (int, float)) and -1e9 < value < 1e9:
+  return round(value * scale, 3)
+ return None
+def _hw_xyz(obj, scale=1):
+ values = [_hw_num(_hw_get(obj, 'get_' + axis), scale) for axis in 'xyz']
+ return values if None not in values else None
+def _hw_pressed(value):
+ return None if value is None else bool(value)
+def _hw_sample():
+ light = _hw_num(_hw_get('light', 'read'))
+ touch = {}
+ for key in 'PYTHON':
+  pad = getattr(_hw_board, 'touchpad_' + key.lower(), None) or getattr(_hw_board, 'touchPad_' + key, None)
+  raw = _hw_num(_hw_call(pad, 'read'))
+  pressed = _hw_pressed(_hw_call(pad, 'is_pressed'))
+  if raw is not None or pressed is not None:
+   touch[key] = {'raw': raw, 'pressed': pressed}
+ gesture = _hw_get('accelerometer', 'current_gesture')
+ if not isinstance(gesture, (int, str)):
+  gesture = None
+ data = {'light': light if light is not None and light >= 0 else None,
+  'lightUnit': 'lx' if _hw_lux else 'raw', 'sound': _hw_num(_hw_get('sound', 'read')),
+  'accel': _hw_xyz('accelerometer', 1000), 'gyro': _hw_xyz('gyroscope'), 'mag': _hw_xyz('magnetic'),
+  'heading': _hw_num(_hw_get('magnetic', 'get_heading')), 'gesture': gesture,
+  'buttons': {'A': _hw_pressed(_hw_get('button_a', 'is_pressed')), 'B': _hw_pressed(_hw_get('button_b', 'is_pressed'))},
+  'touch': touch, 'ticksMs': _hw_time.ticks_ms()}
+ print('HANDPY_WEB_DATA ' + _hw_json.dumps(data))
+print('HANDPY_WEB_READY ' + _hw_name)
+`;
+
+  function firmataSample(frame) {
+    const u7 = i => frame[i] + frame[i + 1] * 128;
+    const signed = i => (frame[i] ? -1 : 1) * u7(i + 1);
+    return {
+      source: 'firmata', light: u7(20), lightUnit: 'raw', sound: u7(18),
+      accel: [signed(22), signed(25), signed(28)], gestureEncoding: 'firmata',
+      buttons: { A: !!frame[3], B: !!frame[4] }, gesture: frame[17],
+      touch: Object.fromEntries(touchKeys.map((key, i) => {
+        const raw = u7(5 + i * 2);
+        return [key, { raw, pressed: raw < 50 }];
+      })),
+      oledBrightness: frame[31], ticksMs: frame.slice(32, 37).reduce((total, value, i) => total + value * 128 ** i, 0),
+    };
+  }
+
+  function createSensorLink({ writer, nativeUsb, mode, onSample, onProtocol, onProgress, closing }) {
+    const decoder = new TextDecoder();
+    let input = '';
+    let frame = [];
+    let protocol = null;
+    let rawRequested = false;
+    let bytesReceived = 0;
+    let allowFirmata = false;
+    let sawWifiRetryLog = false;
+
+    function receive(bytes) {
+      bytesReceived += bytes.length;
+      if (protocol !== 'firmata') {
+        input = (input + decoder.decode(bytes, { stream: true })).slice(-8192);
+        sawWifiRetryLog ||= wifiRetryLog.test(input);
+      }
+      if (!allowFirmata || protocol === 'micropython') return;
+      for (const byte of bytes) {
+        if (byte === 0xf0) frame = [byte];
+        else if (frame.length) frame.push(byte);
+        if (byte === 0xf7 || frame.length > 38) {
+          if (frame.length === 38 && frame[1] === 0x0d && frame[2] === 0x0a && byte === 0xf7) {
+            if (!protocol) {
+              protocol = 'firmata';
+              onProtocol('FirmataExpress');
+              // Also report through onProgress so a page's status text moves on even if it forgets onProtocol.
+              onProgress?.('实时数据 · FirmataExpress');
+            }
+            onSample(firmataSample(frame));
+          }
+          frame = [];
+        }
+      }
+    }
+
+    async function until(read, timeout) {
+      const deadline = performance.now() + timeout;
+      while (!closing() && performance.now() < deadline) {
+        const value = read();
+        if (value) return value;
+        await sleep(25);
+      }
+      return null;
+    }
+
+    async function write(bytes) {
+      if (closing()) return;
+      // USB drivers can leave an OUT transfer pending. Bound the wait so the UI can release the port.
+      let timeout;
+      try {
+        await Promise.race([writer.write(bytes), new Promise((_, reject) => {
+          timeout = setTimeout(() => reject(new Error('USB 串口写入超时')), 1800);
+        })]);
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    async function enterRaw() {
+      onProgress('正在识别 mPython 固件…');
+      for (let attempt = 0; attempt < 2 && !closing(); attempt++) {
+        rawRequested = true;
+        input = '';
+        await write(Uint8Array.of(13, 3, 3));
+        await sleep(100);
+        await write(Uint8Array.of(1));
+        const ready = await until(() => input.includes(rawPrompt) && />\s*$/.test(input), 950);
+        if (ready) return true;
+      }
+      return false;
+    }
+
+    async function execute(source, timeout) {
+      input = '';
+      const bytes = encoder.encode(source);
+      for (let offset = 0; offset < bytes.length && !closing(); offset += 48) {
+        await write(bytes.subarray(offset, offset + 48));
+        if (offset + 48 < bytes.length) await sleep(8);
+      }
+      if (closing()) return '';
+      await write(Uint8Array.of(4));
+      const result = await until(() => {
+        const end = input.indexOf('\x04>');
+        return end < 0 ? null : { text: input.slice(0, end) };
+      }, timeout);
+      if (closing()) return '';
+      if (!result) throw new Error('MicroPython 未在规定时间内返回采样结果');
+      const [out, stderr] = result.text.split('\x04');
+      if (!out.startsWith('OK') || stderr?.trim()) {
+        const detail = stderr?.trim().split(/\r?\n/).pop();
+        throw new Error(detail || 'MicroPython 返回了意外的响应');
+      }
+      return out.slice(2);
+    }
+
+    async function micropython() {
+      const setup = await execute(sampler, 4500);
+      if (closing()) return;
+      const board = setup.match(/^HANDPY_WEB_READY (.+)$/m)?.[1]?.trim();
+      if (!board) throw new Error('MicroPython 未确认板载 mPython 接口');
+      while (!closing()) {
+        const result = await execute('_hw_sample()\r\n', 2500);
+        if (closing()) return;
+        const line = result.match(/^HANDPY_WEB_DATA (.+)$/m)?.[1];
+        if (!line) throw new Error('MicroPython 未返回传感器记录');
+        const sample = JSON.parse(line);
+        if (sample.light == null && sample.sound == null && !sample.accel && !sample.gyro &&
+            !sample.mag && !Object.keys(sample.touch).length &&
+            sample.buttons.A == null && sample.buttons.B == null) {
+          throw new Error('mPython 已响应，但当前固件没有返回可用的板载传感器读数');
+        }
+        if (!protocol) {
+          protocol = 'micropython';
+          onProtocol('mPython · ' + board);
+          onProgress?.(`实时数据 · mPython · ${board}`);
+        }
+        onSample({ ...sample, source: 'micropython', board });
+        await sleep(90);
+      }
+    }
+
+    async function firmata(attempts) {
+      allowFirmata = true;
+      onProgress('正在识别 FirmataExpress…');
+      await write(query);
+      await sleep(150);
+      for (let i = 0; i < attempts && !protocol && !closing(); i++) {
+        await write(report);
+        await until(() => protocol, 550);
+        // A normal MicroPython prompt gives an early indication on external USB adapters.
+        if (mode === 'auto' && />>>|MicroPython/.test(input)) break;
+      }
+      allowFirmata = protocol === 'firmata';
+      return allowFirmata;
+    }
+
+    async function run() {
+      await sleep(800);
+      if (closing()) return;
+      const pythonFirst = mode === 'micropython' || (mode === 'auto' && nativeUsb);
+      if (pythonFirst && await enterRaw()) return micropython();
+      if (mode !== 'micropython' && await firmata(pythonFirst ? 6 : mode === 'firmata' ? 8 : 3)) return;
+      if (!pythonFirst && mode === 'auto' && await enterRaw()) return micropython();
+      if (!pythonFirst && mode === 'auto' && await firmata(4)) return;
+      if (closing()) return;
+      if (sawWifiRetryLog) {
+        throw new Error(`收到 ${bytesReceived} 字节，其中包含 Wi-Fi 重试日志，但未收到可用的传感器数据`);
+      }
+      const printable = input.replace(/[^\x20-\x7e\r\n]/g, '').trim().slice(-120);
+      throw new Error(bytesReceived
+        ? `收到 ${bytesReceived} 字节，但未找到兼容的传感器协议${printable ? `（最近响应：${printable}）` : ''}`
+        : '串口已打开，但未收到任何字节');
+    }
+
+    async function leaveRaw() {
+      if (!rawRequested || protocol === 'firmata') return;
+      rawRequested = false;
+      // Cancel any incomplete input, then leave raw REPL. No empty Ctrl-D or reset.
+      let timeout;
+      try {
+        await Promise.race([writer.write(Uint8Array.of(3, 2)), new Promise(resolve => {
+          timeout = setTimeout(resolve, 300);
+        })]);
+      } finally { clearTimeout(timeout); }
+    }
+
+    return { receive, run, leaveRaw };
+  }
+
+  window.HandpyWeb = { createSensorLink };
+})();
+</script>
+<script>
+/* =========================================================================
+   抢滩登陆 · 掌控板体感炮台
+   本文件与 board-serial.js（已内联在上一段 <script> 中）配合工作。
+   ========================================================================= */
+(() => {
+'use strict';
+
+/* ---------------- 小工具 ---------------- */
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const rndInt = (a, b) => Math.floor(rnd(a, b + 1));
+const DEG = 180 / Math.PI, RAD = Math.PI / 180;
+const TAU = Math.PI * 2;
+
+/* =========================================================================
+   1. 音效引擎（全部由 WebAudio 合成，无外部素材）
+   ========================================================================= */
+const SFX = (() => {
+  let ac = null, master = null, noiseBuf = null, muted = false, started = false;
+  let seaSrc = null, seaGain = null;
+
+  function init() {
+    if (ac) return ac;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { ac = new AC(); } catch { return null; }
+    master = ac.createGain();
+    master.gain.value = muted ? 0 : 0.5;
+    master.connect(ac.destination);
+    const len = Math.floor(ac.sampleRate * 2);
+    noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return ac;
+  }
+  function unlock() {
+    init();
+    if (!ac) return;
+    if (ac.state === 'suspended') ac.resume();
+    if (!started) { started = true; startSea(); }
+  }
+  function now() { return ac.currentTime; }
+
+  /* 噪声爆发：枪声、爆炸、海浪的骨架 */
+  function burst({ freq = 1200, q = 1, peak = 0.3, dur = 0.25, type = 'bandpass',
+                   sweepTo = null, delay = 0 } = {}) {
+    if (!ac) return;
+    const t0 = now() + delay;
+    const src = ac.createBufferSource();
+    src.buffer = noiseBuf; src.loop = true;
+    src.playbackRate.value = rnd(0.85, 1.15);
+    const flt = ac.createBiquadFilter();
+    flt.type = type; flt.frequency.value = freq; flt.Q.value = q;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t0 + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    if (sweepTo) flt.frequency.exponentialRampToValueAtTime(sweepTo, t0 + dur);
+    src.connect(flt).connect(g).connect(master);
+    src.start(t0); src.stop(t0 + dur + 0.05);
+  }
+  /* 单音 / 扫频 */
+  function tone({ f0 = 440, f1 = null, type = 'sine', peak = 0.25, dur = 0.2,
+                  delay = 0, attack = 0.006 } = {}) {
+    if (!ac) return;
+    const t0 = now() + delay;
+    const o = ac.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t0);
+    if (f1) o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t0 + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t0 + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(master);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  /* 环境海浪：滤波噪声 + 缓慢起伏 */
+  function startSea() {
+    if (!ac || seaSrc) return;
+    seaSrc = ac.createBufferSource();
+    seaSrc.buffer = noiseBuf; seaSrc.loop = true;
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 0.4;
+    seaGain = ac.createGain(); seaGain.gain.value = 0.055;
+    const lfo = ac.createOscillator(); lfo.frequency.value = 0.14;
+    const lfoG = ac.createGain(); lfoG.gain.value = 0.03;
+    lfo.connect(lfoG).connect(seaGain.gain);
+    seaSrc.connect(lp).connect(seaGain).connect(master);
+    seaSrc.start(); lfo.start();
+  }
+
+  const api = {
+    unlock,
+    get ready() { return !!ac; },
+    setMuted(v) {
+      muted = v;
+      if (master) master.gain.setTargetAtTime(v ? 0 : 0.5, now(), 0.05);
+    },
+    get muted() { return muted; },
+    mg() {
+      burst({ freq: 2400, q: 0.9, peak: 0.26, dur: 0.085, type: 'bandpass' });
+      tone({ f0: 175, f1: 62, type: 'square', peak: 0.12, dur: 0.07 });
+    },
+    cannon() {
+      tone({ f0: 118, f1: 32, type: 'sine', peak: 0.55, dur: 0.42 });
+      burst({ freq: 1100, q: 0.4, peak: 0.42, dur: 0.5, type: 'lowpass', sweepTo: 110 });
+    },
+    rocket() {
+      burst({ freq: 380, q: 0.7, peak: 0.3, dur: 0.55, type: 'bandpass', sweepTo: 2600 });
+      tone({ f0: 200, f1: 720, type: 'sawtooth', peak: 0.1, dur: 0.5 });
+    },
+    boom(size = 1) {
+      tone({ f0: 92, f1: 26, type: 'sine', peak: 0.5 * size, dur: 0.65 });
+      burst({ freq: 760, q: 0.3, peak: 0.42 * size, dur: 0.85, type: 'lowpass', sweepTo: 70 });
+    },
+    ping() {
+      tone({ f0: 1560, f1: 940, type: 'triangle', peak: 0.14, dur: 0.08 });
+    },
+    click() {
+      tone({ f0: 320, f1: 170, type: 'square', peak: 0.1, dur: 0.045 });
+    },
+    swap() {
+      tone({ f0: 520, type: 'square', peak: 0.1, dur: 0.06 });
+      tone({ f0: 800, type: 'square', peak: 0.1, dur: 0.07, delay: 0.07 });
+    },
+    hurt() {
+      burst({ freq: 320, q: 0.6, peak: 0.3, dur: 0.28, type: 'lowpass' });
+      tone({ f0: 150, f1: 70, type: 'square', peak: 0.16, dur: 0.26 });
+    },
+    alarm() {
+      tone({ f0: 460, f1: 780, type: 'sawtooth', peak: 0.1, dur: 0.4 });
+      tone({ f0: 780, f1: 460, type: 'sawtooth', peak: 0.1, dur: 0.4, delay: 0.4 });
+    },
+    wave() {
+      tone({ f0: 320, f1: 520, type: 'triangle', peak: 0.13, dur: 0.22 });
+      tone({ f0: 520, f1: 720, type: 'triangle', peak: 0.13, dur: 0.26, delay: 0.2 });
+    },
+    over() {
+      [520, 420, 330, 240].forEach((f, i) => {
+        tone({ f0: f, f1: f * 0.86, type: 'triangle', peak: 0.16, dur: 0.34, delay: i * 0.17 });
+      });
+      burst({ freq: 500, q: 0.4, peak: 0.3, dur: 1.2, type: 'lowpass', sweepTo: 60, delay: 0.1 });
+    },
+  };
+  return api;
+})();
+
+/* =========================================================================
+   2. 画布与视角
+   ========================================================================= */
+const canvas = $('game');
+const ctx = canvas.getContext('2d');
+const radarCv = $('radar');
+const rctx = radarCv.getContext('2d');
+
+let VW = 1, VH = 1, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  VW = window.innerWidth; VH = window.innerHeight;
+  canvas.width = Math.round(VW * DPR);
+  canvas.height = Math.round(VH * DPR);
+  canvas.style.width = VW + 'px';
+  canvas.style.height = VH + 'px';
+  const rr = radarCv.width / radarCv.getBoundingClientRect().width || 2;
+  rctx.setTransform(rr, 0, 0, rr, 0, 0);
+}
+window.addEventListener('resize', resize);
+
+/* 相机：炮位在原点，眼高 8，yaw 向右为正，pitch 抬头为正 */
+const cam = { x: 0, y: 8, z: 0, yaw: 0, pitch: 0.02 };
+const view = { f: 800, cx: 0, cy: 0, hy: 0, shakeX: 0, shakeY: 0 };
+const FOV_Y = 58 * RAD;          // 垂直视场角
+const MAX_YAW = 72 * RAD, MIN_PITCH = -14 * RAD, MAX_PITCH = 34 * RAD;
+
+/* 体感瞄准参数：增益越小，同样的倾斜量对应的准星偏移越小，也越不容易被传感器抖动带跑 */
+const GAIN_YAW = 1.05;      // 左右倾 1° → 炮塔转 1.05°（默认灵敏度下）
+const GAIN_PITCH = 0.55;    // 前后倾 1° → 炮口抬压 0.55°
+const TILT_DEADZONE = 2.5;  // 小于该角度的倾斜视为手抖，直接忽略（度）
+const TILT_SMOOTH = 0.5;    // 倾角低通系数，越小越稳、越迟钝
+
+/* 世界坐标 → 屏幕坐标。返回 null 表示在相机后方 */
+function project(wx, wy, wz) {
+  const dx = wx - cam.x, dz = wz - cam.z;
+  const cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw);
+  const camX = dx * cyw - dz * syw;
+  const camZ = dx * syw + dz * cyw;
+  const dy = wy - cam.y;
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const z2 = camZ * cp + dy * sp;
+  const y2 = dy * cp - camZ * sp;
+  if (z2 < 0.8) return null;
+  const s = view.f / z2;
+  return { x: view.cx + camX * s, y: view.cy - y2 * s, z: z2, s };
+}
+
+/* 当前瞄准方向的单位向量（与 project 严格一致） */
+function aimDir(spreadX = 0, spreadY = 0) {
+  const yaw = cam.yaw + spreadX;
+  const pitch = clamp(cam.pitch + spreadY, -1.2, 1.2);
+  return {
+    x: Math.sin(yaw) * Math.cos(pitch),
+    y: Math.sin(pitch),
+    z: Math.cos(yaw) * Math.cos(pitch),
+  };
+}
+
+/* =========================================================================
+   3. 控制器状态
+   ========================================================================= */
+const ctl = {
+  live: false,            // 1.5 秒内有新读数
+  demo: false,            // 当前读数来自演示合成
+  lastAt: 0,
+  source: '',
+  accel: null,
+  tiltP: 0, tiltR: 0,     // 板子前后 / 左右倾角（度，面板显示用）
+  aimP: null, aimR: null, // 死区 + 低通后的倾角（真正驱动瞄准）
+  yawT: 0, pitchT: 0,     // 瞄准目标（度）
+  aDown: false, bDown: false,
+  invX: false, invY: false,
+  sens: 1,
+  stamps: [],
+  rate: 0,
+};
+const manual = { yaw: 0, pitch: 0 };   // 无板子时的键鼠瞄准
+const keys = new Set();
+let mouseDown = false;
+
+function log(msg, kind = '') {
+  const box = $('log');
+  const d = document.createElement('div');
+  d.className = kind;
+  d.textContent = `[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] ${msg}`;
+  box.appendChild(d);
+  while (box.childElementCount > 60) box.firstElementChild.remove();
+  box.scrollTop = box.scrollHeight;
+}
+function setStatus(text, kind = '') {
+  $('status').textContent = text;
+  $('statusDot').className = 'dot' + (kind ? ' ' + kind : '');
+}
+let toastTimer = 0;
+function toast(msg, ms = 1100) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+/* ---------------- 采样 → 页面 ---------------- */
+function onSample(s) {
+  ctl.lastAt = performance.now();
+  ctl.live = true;
+  ctl.demo = s.source === 'demo';
+  ctl.source = ctl.demo ? '演示数据'
+    : s.source === 'firmata' ? 'FirmataExpress'
+    : 'mPython' + (s.board ? ' · ' + s.board : '');
+  $('ctlHint').textContent = ctl.demo
+    ? '演示数据：键鼠合成加速度与按键，和真机走同一套解析'
+    : '体感控制中：倾斜板身瞄准，A 开火，B 换武器';
+
+  const t = performance.now();
+  ctl.stamps.push(t);
+  while (ctl.stamps.length && t - ctl.stamps[0] > 2000) ctl.stamps.shift();
+  ctl.rate = ctl.stamps.length / 2;
+
+  const acc = s.accel;
+  if (acc && acc[0] != null && acc[1] != null) {
+    ctl.accel = acc;
+    // 实测：accel[1]（Y 轴）为左右倾，accel[0]（X 轴）为前后倾，取负号才与画面一致
+    const pitchDeg = Math.asin(clamp(-acc[0] / 1000, -1, 1)) * DEG;
+    const rollDeg = Math.asin(clamp(-acc[1] / 1000, -1, 1)) * DEG;
+    ctl.tiltP = pitchDeg * (ctl.invX ? -1 : 1);   // 面板显示原始倾角
+    ctl.tiltR = rollDeg * (ctl.invY ? -1 : 1);
+
+    // 死区 + 低通：抑制加速度计的抖动，避免准星自己乱飘（演示数据不做死区，保证键鼠跟手）
+    const dz = v => ctl.demo ? v : Math.sign(v) * Math.max(0, Math.abs(v) - TILT_DEADZONE);
+    const smooth = (prev, next) => prev == null ? next : prev + (next - prev) * TILT_SMOOTH;
+    ctl.aimP = smooth(ctl.aimP, dz(ctl.tiltP));
+    ctl.aimR = smooth(ctl.aimR, dz(ctl.tiltR));
+
+    ctl.yawT = clamp(ctl.aimR * GAIN_YAW * ctl.sens, -70, 70);
+    ctl.pitchT = clamp(ctl.aimP * GAIN_PITCH * ctl.sens, -14, 32);
+  }
+
+  const A = s.buttons?.A === true;
+  const B = s.buttons?.B === true;
+  if (A && !ctl.aDown) onAPress();
+  if (B && !ctl.bDown) onBPress();
+  ctl.aDown = A; ctl.bDown = B;
+
+  updatePanel();
+  window.dispatchEvent(new CustomEvent('handpy-web:sample', { detail: s }));
+}
+
+function updatePanel() {
+  $('vSource').textContent = ctl.live ? ctl.source : '未连接';
+  $('vAcc').textContent = ctl.accel
+    ? `${Math.round(ctl.accel[0])} / ${Math.round(ctl.accel[1])}` : '— / —';
+  $('vTilt').textContent = ctl.live
+    ? `${ctl.tiltP.toFixed(1)}° / ${ctl.tiltR.toFixed(1)}°` : '— / —';
+  $('vRate').textContent = ctl.rate > 0.1 ? ctl.rate.toFixed(1) + ' 次/秒' : '—';
+  $('vA').className = 'pill' + (ctl.aDown ? ' a' : '');
+  $('vB').className = 'pill' + (ctl.bDown ? ' on' : '');
+}
+function resetReadings() {
+  ctl.live = false; ctl.demo = false; ctl.accel = null; ctl.tiltP = ctl.tiltR = 0;
+  ctl.aimP = ctl.aimR = null;
+  ctl.yawT = ctl.pitchT = 0; ctl.aDown = ctl.bDown = false;
+  ctl.stamps.length = 0; ctl.rate = 0; ctl.source = '';
+  $('ctlHint').textContent = '未连接：方向键 / 鼠标瞄准，空格开火，Q 换武器';
+  updatePanel();
+}
+
+/* =========================================================================
+   4. 武器与战场
+   ========================================================================= */
+const WEAPONS = [
+  { id: 'mg', name: '12.7mm 机枪', short: '机枪', interval: 0.085, dmg: 1,
+    spread: 0.017, heat: 4.0, ammo: Infinity, color: '#ffd479', tracer: '#ffeab0' },
+  { id: 'cannon', name: '76mm 舰炮', short: '舰炮', interval: 0.85, dmg: 7,
+    spread: 0.005, splash: 15, ammo: 30, color: '#ff9b4a', tracer: '#ffc38a' },
+  { id: 'rocket', name: '火箭弹', short: '火箭', interval: 1.35, dmg: 12,
+    spread: 0.003, splash: 26, ammo: 8, proj: 300, color: '#7fe6ff', tracer: '#a9f0ff' },
+];
+const TYPES = {
+  boat: { hp: 3, r: 7.5, w: 13, hgt: 3.4, score: 100, dmg: 12, speed: [7, 11], y: 1.8, stopAt: 33 },
+  heli: { hp: 5, r: 6.5, w: 13, hgt: 8.5, score: 160, dmg: 9, speed: [12, 16], y: 24, stopAt: 55 },
+  ship: { hp: 24, r: 14, w: 28, hgt: 9, score: 450, dmg: 22, speed: [3.2, 4.2], y: 4.5, stopAt: 86 },
+};
+
+const game = {
+  state: 'ready',      // ready | playing | over
+  paused: false,
+  hp: 100, score: 0, wave: 0, kills: 0,
+  wi: 0, cd: 0, heat: 0, overheat: false,
+  ammo: [Infinity, 30, 8],
+  spawnQueue: [], spawnTimer: 0, waveBreak: 0,
+  hurtT: 0, hitT: 0, flashT: 0, bannerT: 0, banner: '',
+  time: 0,
+};
+const enemies = [];
+const rockets = [];
+const parts = [];
+const tracers = [];
+const floats = [];
+
+function curWeapon() { return WEAPONS[game.wi]; }
+
+function startGame() {
+  SFX.unlock();
+  game.state = 'playing'; game.paused = false;
+  game.hp = 100; game.score = 0; game.wave = 0; game.kills = 0;
+  game.wi = 0; game.cd = 0; game.heat = 0; game.overheat = false;
+  game.ammo = [Infinity, 30, 8];
+  game.hurtT = 0; game.hitT = 0; game.flashT = 0;
+  enemies.length = 0; rockets.length = 0; parts.length = 0;
+  tracers.length = 0; floats.length = 0;
+  game.spawnQueue.length = 0; game.waveBreak = 0; game.spawnTimer = 0;
+  manual.yaw = 0; manual.pitch = 0;
+  cam.yaw = 0; cam.pitch = 0.02;
+  $('overlay').classList.remove('show');
+  $('startScreen').hidden = true;
+  $('overScreen').hidden = true;
+  $('pauseScreen').hidden = true;
+  nextWave();
+  syncHud();
+}
+
+function nextWave() {
+  game.wave++;
+  const w = game.wave;
+  const q = [];
+  const boats = 3 + Math.floor(w * 1.6);
+  for (let i = 0; i < boats; i++) q.push('boat');
+  if (w >= 2) for (let i = 0; i < Math.floor(w / 2); i++) q.push('heli');
+  if (w >= 3) for (let i = 0; i < Math.floor((w - 1) / 2); i++) q.push('ship');
+  // 打散顺序，但第一波先给两条船
+  for (let i = q.length - 1; i > 1; i--) {
+    const j = 1 + Math.floor(Math.random() * i);
+    [q[i], q[j]] = [q[j], q[i]];
+  }
+  game.spawnQueue = q;
+  game.spawnTimer = 0.6;
+  game.banner = `第 ${w} 波 · ${q.length} 个目标`;
+  game.bannerT = 2.4;
+  // 每波补给
+  game.ammo[1] = Math.min(30, game.ammo[1] + 8);
+  game.ammo[2] = Math.min(8, game.ammo[2] + 2);
+  SFX.wave();
+  toast(game.banner, 1800);
+  syncHud();
+}
+
+function spawnEnemy(kind) {
+  const t = TYPES[kind];
+  const speedBase = lerp(t.speed[0], t.speed[1], Math.random());
+  const speed = speedBase * (1 + (game.wave - 1) * 0.055);
+  const hpScale = 1 + (game.wave - 1) * 0.16;
+  const e = {
+    kind, hp: t.hp * hpScale, hpMax: t.hp * hpScale,
+    x: kind === 'ship' ? rnd(-45, 45) : rnd(-72, 72),
+    y: t.y, z: kind === 'ship' ? rnd(200, 235) : rnd(155, 205),
+    r: t.r, speed, stopAt: t.stopAt,
+    phase: rnd(0, TAU), flash: 0, dead: false, fireCd: rnd(1.5, 3),
+    wobble: rnd(0.5, 1.2),
+  };
+  if (kind === 'heli') { e.y = rnd(19, 30); e.z = rnd(170, 210); }
+  enemies.push(e);
+  syncHud();
+}
+
+function damageEnemy(e, amount, fromSplash) {
+  if (e.dead) return;
+  e.hp -= amount;
+  e.flash = 0.14;
+  if (e.hp <= 0) {
+    e.dead = true;
+    game.kills++;
+    game.score += Math.round(TYPES[e.kind].score * (1 + (game.wave - 1) * 0.1));
+    const p = project(e.x, e.y, e.z);
+    explodeAt(e.x, e.y, e.z, e.kind === 'ship' ? 1.8 : 1);
+    if (p) {
+      floats.push({ x: p.x, y: p.y, text: '+' + Math.round(TYPES[e.kind].score), life: 1.1, max: 1.1, color: '#ffd479' });
+    }
+    SFX.boom(e.kind === 'ship' ? 1.3 : 0.9);
+    if (!fromSplash) game.hitT = 0.16;
+    syncHud();
+  } else {
+    const p = project(e.x, e.y, e.z);
+    if (p) sparks(p.x, p.y, 5, curWeapon().color);
+    SFX.ping();
+  }
+}
+
+function splashDamage(x, y, z, radius, dmg) {
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const d = Math.hypot(e.x - x, e.y - y, e.z - z);
+    if (d < radius + e.r) {
+      damageEnemy(e, dmg * (1 - 0.55 * Math.min(1, d / (radius + e.r))), true);
+    }
+  }
+}
+
+/* ---------------- 开火 ---------------- */
+function fire() {
+  const w = curWeapon();
+  game.cd = w.interval;
+  if (w.id === 'mg') {
+    game.heat = Math.min(100, game.heat + w.heat);
+    if (game.heat >= 100) {
+      game.overheat = true;
+      toast('枪管过热！冷却中…', 1200);
+      SFX.alarm();
+    }
+  }
+  if (game.ammo[game.wi] !== Infinity) game.ammo[game.wi]--;
+
+  const spreadX = (Math.random() - 0.5) * 2 * w.spread;
+  const spreadY = (Math.random() - 0.5) * 2 * w.spread;
+
+  if (w.proj) {
+    const dir = aimDir(spreadX, spreadY);
+    rockets.push({
+      x: cam.x + dir.x * 6, y: cam.y - 1.4 + dir.y * 6, z: cam.z + dir.z * 6,
+      vx: dir.x * w.proj, vy: dir.y * w.proj, vz: dir.z * w.proj,
+      life: 3, dmg: w.dmg, splash: w.splash,
+    });
+    SFX.rocket();
+  } else {
+    const dir = aimDir(spreadX, spreadY);
+    const hit = raycast(dir);
+    const from = { x: view.cx + 16, y: VH - 26 };
+    if (hit) {
+      const p = project(hit.x, hit.y, hit.z);
+      damageEnemy(hit.e, w.dmg, false);
+      if (w.splash) splashDamage(hit.x, hit.y, hit.z, w.splash, w.dmg * 0.7);
+      if (p) {
+        tracers.push({ x1: from.x, y1: from.y, x2: p.x, y2: p.y, life: 0.09, max: 0.09, color: w.tracer, w: w.id === 'mg' ? 1.6 : 3.4 });
+        sparks(p.x, p.y, w.id === 'mg' ? 3 : 9, w.color);
+      }
+    } else {
+      const far = project(cam.x + dir.x * 400, cam.y + dir.y * 400, cam.z + dir.z * 400);
+      if (far) tracers.push({ x1: from.x, y1: from.y, x2: far.x, y2: far.y, life: 0.07, max: 0.07, color: w.tracer, w: w.id === 'mg' ? 1.2 : 2.4 });
+    }
+    if (w.id === 'mg') SFX.mg(); else SFX.cannon();
+  }
+
+  // 后坐力 + 枪口焰
+  const kick = w.id === 'mg' ? 0.0022 : w.id === 'cannon' ? 0.022 : 0.008;
+  cam.pitch = clamp(cam.pitch + kick * 0.4, MIN_PITCH, MAX_PITCH);
+  game.recoil = w.id === 'mg' ? 3 : w.id === 'cannon' ? 26 : 10;
+  view.shakeX += w.id === 'mg' ? rnd(-1.4, 1.4) : rnd(-5, 5);
+  view.shakeY += w.id === 'mg' ? rnd(-1.4, 1.4) : rnd(-4, 4);
+  if (w.id !== 'mg') game.flashT = 0.12;
+}
+
+/* 射线命中：返回最近的敌人与命中点 */
+function raycast(dir) {
+  let best = null;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const vx = e.x - cam.x, vy = e.y - cam.y, vz = e.z - cam.z;
+    const t = vx * dir.x + vy * dir.y + vz * dir.z;
+    if (t < 3) continue;
+    const px = vx - t * dir.x, py = vy - t * dir.y, pz = vz - t * dir.z;
+    const d = Math.hypot(px, py, pz);
+    const rr = e.r * 1.3;      // 轻微辅助瞄准，远处小船也能打中
+    if (d < rr && (!best || t < best.t)) {
+      best = { e, t, x: cam.x + dir.x * t, y: cam.y + dir.y * t, z: cam.z + dir.z * t };
+    }
+  }
+  return best;
+}
+
+function switchWeapon(dir = 1) {
+  const before = game.wi;
+  for (let i = 0; i < WEAPONS.length; i++) {
+    game.wi = (game.wi + dir + WEAPONS.length) % WEAPONS.length;
+    if (game.ammo[game.wi] > 0) break;
+  }
+  if (game.wi === before) return;
+  game.cd = Math.max(game.cd, 0.18);
+  SFX.swap();
+  toast(curWeapon().name, 900);
+  syncHud();
+}
+
+function onAPress() {
+  SFX.unlock();
+  if (game.state === 'ready' || game.state === 'over') { startGame(); return; }
+  if (game.paused) { togglePause(false); return; }
+}
+function onBPress() {
+  SFX.unlock();
+  if (game.state === 'playing' && !game.paused) switchWeapon(1);
+}
+
+/* ---------------- 粒子 ---------------- */
+function sparks(x, y, n, color) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, TAU), sp = rnd(40, 190);
+    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40,
+      life: rnd(0.16, 0.36), max: 0.36, size: rnd(1, 2.6), color, g: 320, kind: 'spark' });
+  }
+}
+function explodeAt(wx, wy, wz, size = 1) {
+  const p = project(wx, wy, wz);
+  if (!p) return;
+  // 冲击闪光
+  parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.3, max: 0.3,
+    size: 64 * size, color: '#fff3c4', g: 0, kind: 'flash' });
+  const n = Math.round(22 * size);
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, TAU), sp = rnd(40, 320) * size;
+    parts.push({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7 - 70,
+      life: rnd(0.35, 0.9), max: 0.9, size: rnd(5, 15) * size,
+      color: Math.random() < 0.5 ? '#ffca6a' : Math.random() < 0.5 ? '#ff8b3d' : '#fff0b8',
+      g: 70, kind: 'fire' });
+  }
+  for (let i = 0; i < n * 0.7; i++) {
+    const a = rnd(0, TAU), sp = rnd(12, 100) * size;
+    parts.push({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 45,
+      life: rnd(0.7, 1.6), max: 1.6, size: rnd(8, 20) * size,
+      color: 'rgba(52,52,58,1)', g: -12, kind: 'smoke' });
+  }
+  view.shakeX += rnd(-7, 7) * size;
+  view.shakeY += rnd(-7, 7) * size;
+}
+
+function hurtPlayer(dmg) {
+  if (game.state !== 'playing') return;
+  game.hp = Math.max(0, game.hp - dmg);
+  game.hurtT = 0.5;
+  view.shakeX += rnd(-9, 9);
+  view.shakeY += rnd(-9, 9);
+  SFX.hurt();
+  syncHud();
+  if (game.hp <= 0) gameOver();
+}
+
+function gameOver() {
+  game.state = 'over';
+  SFX.over();
+  $('finalScore').textContent = game.score;
+  $('finalWave').textContent = Math.max(1, game.wave);
+  $('finalKill').textContent = game.kills;
+  $('overlay').classList.add('show');
+  $('startScreen').hidden = true;
+  $('pauseScreen').hidden = true;
+  $('overScreen').hidden = false;
+}
+
+function togglePause(force) {
+  if (game.state !== 'playing') return;
+  const v = force === undefined ? !game.paused : force;
+  if (v === game.paused) return;
+  game.paused = v;
+  $('overlay').classList.toggle('show', v);
+  $('startScreen').hidden = true;
+  $('overScreen').hidden = true;
+  $('pauseScreen').hidden = !v;
+}
+/* =========================================================================
+   5. 主循环
+   ========================================================================= */
+function update(dt) {
+  game.time += dt;
+  view.shakeX *= Math.pow(0.02, dt);
+  view.shakeY *= Math.pow(0.02, dt);
+  game.recoil = lerp(game.recoil || 0, 0, 1 - Math.exp(-dt * 13));
+  game.hurtT = Math.max(0, game.hurtT - dt);
+  game.hitT = Math.max(0, game.hitT - dt);
+  game.flashT = Math.max(0, game.flashT - dt);
+  game.bannerT = Math.max(0, game.bannerT - dt);
+
+  /* --- 控制器超时：1.5 秒没有新读数就归零，避免按最后一次读数一直动作 --- */
+  if (ctl.live && performance.now() - ctl.lastAt > 1500) {
+    ctl.live = false;
+    ctl.aDown = ctl.bDown = false;
+    ctl.yawT = ctl.pitchT = 0;
+    ctl.tiltP = ctl.tiltR = 0;
+    ctl.stamps.length = 0; ctl.rate = 0;
+    $('ctlHint').textContent = '读数中断超过 1.5 秒 —— 按键与倾斜已归零';
+    updatePanel();
+  }
+
+  /* --- 瞄准 --- */
+  const manualMode = !ctl.live || ctl.demo;   // 演示模式下仍由键鼠驱动“虚拟板子”
+  if (manualMode) {
+    const spd = 66 * dt;
+    if (keys.has('arrowleft') || keys.has('a')) manual.yaw -= spd;
+    if (keys.has('arrowright') || keys.has('d')) manual.yaw += spd;
+    if (keys.has('arrowup') || keys.has('w')) manual.pitch += spd * 0.55;
+    if (keys.has('arrowdown') || keys.has('s')) manual.pitch -= spd * 0.55;
+    manual.yaw = clamp(manual.yaw, -70, 70);
+    manual.pitch = clamp(manual.pitch, -14, 32);
+    if (!ctl.live) { ctl.yawT = manual.yaw; ctl.pitchT = manual.pitch; }
+  }
+  const k = 1 - Math.exp(-dt * 9);
+  cam.yaw = clamp(lerp(cam.yaw, ctl.yawT * RAD, k), -MAX_YAW, MAX_YAW);
+  cam.pitch = clamp(lerp(cam.pitch, ctl.pitchT * RAD, k), MIN_PITCH, MAX_PITCH);
+
+  /* --- 特效（暂停时也更新，避免残影卡住） --- */
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    p.life -= dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vy += (p.g || 0) * dt;
+    p.vx *= 0.985; p.vy *= 0.985;
+    if (p.life <= 0) parts.splice(i, 1);
+  }
+  for (let i = tracers.length - 1; i >= 0; i--) {
+    tracers[i].life -= dt;
+    if (tracers[i].life <= 0) tracers.splice(i, 1);
+  }
+  for (let i = floats.length - 1; i >= 0; i--) {
+    const f = floats[i];
+    f.life -= dt; f.y -= 42 * dt;
+    if (f.life <= 0) floats.splice(i, 1);
+  }
+
+  if (game.state !== 'playing' || game.paused) { drawRadar(); return; }
+
+  /* --- 射击 --- */
+  game.cd = Math.max(0, game.cd - dt);
+  const wantFire = ctl.live ? ctl.aDown : (keys.has(' ') || mouseDown);
+  if (wantFire) {
+    if (game.overheat && curWeapon().id === 'mg') { /* 机枪冷却锁定，其它武器不受影响 */ }
+    else if (game.cd <= 0) {
+      if (game.ammo[game.wi] <= 0) {
+        SFX.click();
+        toast('弹药耗尽，自动切换机枪', 1100);
+        switchWeapon(1);
+      } else fire();
+    }
+  } else {
+    game.heat = Math.max(0, game.heat - 34 * dt);
+    if (game.overheat && game.heat < 28) { game.overheat = false; toast('枪管已冷却', 800); }
+  }
+  if (game.overheat) game.heat = Math.max(0, game.heat - 16 * dt);
+
+  /* --- 敌舰 --- */
+  for (const e of enemies) {
+    if (e.dead) continue;
+    e.flash = Math.max(0, e.flash - dt);
+    if (e.z > e.stopAt) {
+      e.z -= e.speed * dt;
+      if (e.kind === 'heli') {
+        e.x += Math.sin(game.time * 1.3 + e.phase) * 16 * dt;
+        e.y = TYPES.heli.y + Math.sin(game.time * 1.1 + e.phase) * 3.2;
+      } else if (e.kind === 'boat') {
+        e.x += Math.sin(game.time * 0.7 + e.phase) * 2.4 * dt;
+      }
+    } else if (e.kind === 'boat') {
+      // 抢滩成功
+      e.dead = true; e.landed = true;
+      hurtPlayer(TYPES.boat.dmg);
+      explodeAt(e.x, 1, e.z, 1.4);
+      SFX.boom(1.1);
+      toast('敌军登陆！滩头受损', 1200);
+      continue;
+    } else {
+      // 直升机悬停扫射 / 战舰锚泊炮击
+      e.fireCd -= dt;
+      if (e.fireCd <= 0) {
+        const isShip = e.kind === 'ship';
+        e.fireCd = isShip ? 2.8 : 1.5;
+        hurtPlayer(isShip ? TYPES.ship.dmg * 0.4 : TYPES.heli.dmg * 0.45);
+        const p = project(e.x, e.y, e.z);
+        if (p) {
+          tracers.push({ x1: p.x, y1: p.y, x2: VW / 2 + rnd(-40, 40), y2: VH,
+            life: 0.3, max: 0.3, color: '#ff6a5a', w: 2.2 });
+          sparks(p.x, p.y, 6, '#ffb066');
+        }
+        if (isShip) explodeAt(e.x, e.y, e.z, 0.5);
+      }
+    }
+  }
+  for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dead) enemies.splice(i, 1);
+
+  /* --- 火箭弹 --- */
+  for (const r of rockets) {
+    if (r.dead) continue;
+    r.life -= dt;
+    r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt;
+    let hit = false;
+    for (const e of enemies) {
+      if (e.dead) continue;
+      if (Math.hypot(e.x - r.x, e.y - r.y, e.z - r.z) < e.r + 4) { hit = true; break; }
+    }
+    if (hit || r.life <= 0 || r.z < 4 || r.y < 0) {
+      r.dead = true;
+      explodeAt(r.x, r.y, r.z, 1.5);
+      splashDamage(r.x, r.y, r.z, r.splash, r.dmg);
+      SFX.boom(1.2);
+    } else if (Math.random() < 0.55) {
+      const p = project(r.x, r.y, r.z);
+      if (p) parts.push({ x: p.x, y: p.y, vx: rnd(-12, 12), vy: rnd(-12, 12),
+        life: 0.4, max: 0.4, size: rnd(2, 4), color: 'rgba(180,190,200,.55)', g: -20, kind: 'smoke' });
+    }
+  }
+  for (let i = rockets.length - 1; i >= 0; i--) if (rockets[i].dead) rockets.splice(i, 1);
+
+  /* --- 刷怪与波次 --- */
+  if (game.spawnQueue.length) {
+    game.spawnTimer -= dt;
+    if (game.spawnTimer <= 0) {
+      spawnEnemy(game.spawnQueue.shift());
+      game.spawnTimer = Math.max(0.5, 1.8 - game.wave * 0.08) * rnd(0.8, 1.3);
+    }
+  } else if (!enemies.length) {
+    if (game.waveBreak <= 0) {
+      game.waveBreak = 3.6;
+      toast('滩头暂时安静，准备下一波', 1800);
+    } else {
+      game.waveBreak -= dt;
+      if (game.waveBreak <= 0) { game.waveBreak = 0; nextWave(); }
+    }
+  }
+
+  syncHud();
+  drawRadar();
+}
+
+/* =========================================================================
+   6. 渲染
+   ========================================================================= */
+const STARS = Array.from({ length: 46 }, () => ({
+  x: Math.random(), y: Math.random() * 0.92, s: Math.random() < 0.2 ? 2 : 1.2,
+  a: 0.25 + Math.random() * 0.55, t: 0.6 + Math.random() * 2.2,
+}));
+
+function drawSky(hy) {
+  const H = VH;
+  const bottom = Math.max(hy, 1);
+  const g = ctx.createLinearGradient(0, 0, 0, bottom);
+  g.addColorStop(0, '#040a14');
+  g.addColorStop(0.5, '#0b1e30');
+  g.addColorStop(0.86, '#1d3b53');
+  g.addColorStop(1, '#4a6274');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, VW, bottom + 2);
+
+  // 低垂的落日
+  const sun = project(cam.x + Math.sin(-0.62) * 2600, 300, cam.z + Math.cos(-0.62) * 2600);
+  if (sun) {
+    const gr = ctx.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, 210);
+    gr.addColorStop(0, 'rgba(255,186,110,.42)');
+    gr.addColorStop(0.3, 'rgba(255,140,70,.16)');
+    gr.addColorStop(1, 'rgba(255,120,60,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(sun.x - 210, sun.y - 210, 420, 420);
+    ctx.fillStyle = 'rgba(255,214,160,.75)';
+    ctx.beginPath(); ctx.arc(sun.x, sun.y, 22, 0, TAU); ctx.fill();
+  }
+
+  // 星点（黄昏高空）
+  ctx.save();
+  ctx.fillStyle = 'rgba(205,228,255,.75)';
+  for (let i = 0; i < STARS.length; i++) {
+    const st = STARS[i];
+    const x = ((st.x * VW * 2 - cam.yaw * view.f * 0.25) % (VW * 2) + VW * 2) % (VW * 2) - VW * 0.5;
+    const y = Math.max(4, hy - st.y * Math.max(60, hy));
+    if (y < 4) continue;
+    ctx.globalAlpha = st.a * (0.55 + 0.45 * Math.sin(game.time * st.t + i));
+    ctx.fillRect(x, y, st.s, st.s);
+  }
+  ctx.restore();
+
+  // 云带
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  const par = -cam.yaw * view.f * 0.6;
+  for (let i = 0; i < 7; i++) {
+    const bx = ((i * 0.29 + 0.06) * VW * 2 + par) % (VW * 2) - VW * 0.5;
+    const by = hy - 120 - (i % 3) * 46 - (i * 17) % 60;
+    const w = 200 + (i % 4) * 90, h = 16 + (i % 3) * 7;
+    const cg = ctx.createLinearGradient(0, by - h, 0, by + h);
+    cg.addColorStop(0, 'rgba(120,150,180,.16)');
+    cg.addColorStop(1, 'rgba(60,90,120,0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.ellipse(bx, by, w, h, 0, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+
+  // 远处岛屿
+  const off = -cam.yaw * view.f * 0.85;
+  for (let i = 0; i < 4; i++) {
+    const bx = ((i * 0.42 + 0.15) * VW * 2.2 + off) % (VW * 2.2) - VW * 0.6;
+    const w = 150 + (i % 3) * 110, h = 22 + (i % 2) * 16;
+    ctx.fillStyle = 'rgba(14,26,36,.92)';
+    ctx.beginPath();
+    ctx.moveTo(bx - w / 2, hy + 1);
+    ctx.quadraticCurveTo(bx - w * 0.22, hy - h, bx, hy - h * 0.72);
+    ctx.quadraticCurveTo(bx + w * 0.28, hy - h * 1.15, bx + w / 2, hy + 1);
+    ctx.closePath(); ctx.fill();
+  }
+}
+
+function drawSea(hy) {
+  const g = ctx.createLinearGradient(0, hy, 0, VH);
+  g.addColorStop(0, '#2c566d');
+  g.addColorStop(0.14, '#17475f');
+  g.addColorStop(0.5, '#0a2b3c');
+  g.addColorStop(1, '#05131c');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, hy, VW, VH - hy);
+
+  // 落日倒影
+  const sun = project(cam.x + Math.sin(-0.62) * 2600, 300, cam.z + Math.cos(-0.62) * 2600);
+  if (sun) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 34; i++) {
+      const t = i / 34;
+      const y = hy + Math.pow(t, 1.6) * (VH - hy) * 0.92 + 3;
+      const w = 10 + t * 170;
+      const wob = Math.sin(game.time * 1.6 + i * 0.9) * (6 + t * 26);
+      ctx.globalAlpha = (1 - t) * 0.11;
+      ctx.fillStyle = '#ffb066';
+      ctx.beginPath();
+      ctx.ellipse(sun.x + wob, y, w / 2, 1.2 + t * 3.4, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 波纹线（按透视深度分布）
+  ctx.save();
+  ctx.lineWidth = 1;
+  const zs = [34, 40, 47, 56, 68, 84, 104, 130, 162, 205, 260, 330, 420, 540, 700];
+  for (let i = 0; i < zs.length; i++) {
+    const p = project(cam.x, 0, cam.z + zs[i]);
+    if (!p) continue;
+    const a = clamp(0.34 - i * 0.02, 0.03, 0.34);
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = '#8fd0e0';
+    const dash = 14 + i * 9;
+    ctx.setLineDash([dash, dash * 1.6]);
+    ctx.lineDashOffset = -(game.time * (16 + i * 9) + i * 40);
+    ctx.beginPath();
+    ctx.moveTo(-40, p.y);
+    ctx.lineTo(VW + 40, p.y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawSand() {
+  const p = project(cam.x, 0, cam.z + 31);
+  if (!p) return;
+  const yTop = p.y;
+  if (yTop > VH + 20) return;
+  const off = -cam.yaw * 240;
+  const surf = Math.sin(game.time * 0.9) * 2.4;
+
+  // 岸边浅水：让海水与沙滩之间有一段过渡
+  const shallow = ctx.createLinearGradient(0, yTop - 30, 0, yTop + 4);
+  shallow.addColorStop(0, 'rgba(120,205,215,0)');
+  shallow.addColorStop(1, 'rgba(150,215,220,.30)');
+  ctx.fillStyle = shallow;
+  ctx.fillRect(0, yTop - 30, VW, 34);
+
+  // 沙滩本体，上沿做成起伏的海岸线
+  ctx.beginPath();
+  ctx.moveTo(-20, VH + 10);
+  ctx.lineTo(-20, yTop);
+  for (let x = -20; x <= VW + 40; x += 34) {
+    const y = yTop + Math.sin((x + off) / 150) * 3 + Math.sin((x + off) / 53) * 1.6 + surf;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(VW + 40, VH + 10);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, yTop, 0, VH);
+  g.addColorStop(0, '#7d7052');
+  g.addColorStop(0.22, '#5d5238');
+  g.addColorStop(0.7, '#332c1e');
+  g.addColorStop(1, '#1a1710');
+  ctx.fillStyle = g;
+  ctx.fill();
+
+  // 浪花线
+  ctx.save();
+  ctx.globalAlpha = 0.5 + Math.sin(game.time * 1.7) * 0.16;
+  ctx.strokeStyle = '#dff3fa';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  for (let x = -20; x <= VW + 40; x += 34) {
+    const y = yTop + Math.sin((x + off) / 150) * 3 + Math.sin((x + off) / 53) * 1.6 + surf;
+    if (x === -20) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // 湿沙反光
+  ctx.fillStyle = 'rgba(190,215,220,.10)';
+  ctx.fillRect(0, yTop + 4, VW, 5);
+
+  // 颗粒
+  ctx.fillStyle = 'rgba(255,240,200,.09)';
+  for (let i = 0; i < 110; i++) {
+    const x = ((i * 137.5 + off) % (VW * 1.4)) - VW * 0.2;
+    const y = yTop + 8 + ((i * 61) % Math.max(20, VH - yTop));
+    ctx.fillRect(x, y, 2, 1.4);
+  }
+}
+
+/* ---------------- 敌人 ---------------- */
+function drawEnemies() {
+  const list = enemies.slice().sort((a, b) => b.z - a.z);
+  for (const e of list) {
+    const p = project(e.x, e.y, e.z);
+    if (!p) continue;
+    if (p.x < -300 || p.x > VW + 300) continue;
+    if (e.kind === 'boat') drawBoat(p, e);
+    else if (e.kind === 'heli') drawHeli(p, e);
+    else drawShip(p, e);
+    // 血条（贴着舰体上沿）
+    if (e.hp < e.hpMax) {
+      const t = TYPES[e.kind];
+      const w = clamp(t.w * p.s * 0.78, 26, 170);
+      const y = p.y - t.hgt * p.s - 9;
+      ctx.fillStyle = 'rgba(0,0,0,.55)';
+      ctx.fillRect(p.x - w / 2, y, w, 4);
+      ctx.fillStyle = e.hp / e.hpMax > 0.45 ? '#ffb347' : '#ff5f57';
+      ctx.fillRect(p.x - w / 2, y, w * (e.hp / e.hpMax), 4);
+    }
+  }
+}
+
+function foam(p, w, t) {
+  ctx.save();
+  // 尾迹：向远方（屏幕上方）张开
+  ctx.globalAlpha = 0.16;
+  ctx.strokeStyle = '#cfeeff';
+  ctx.lineWidth = Math.max(1, w * 0.018);
+  ctx.beginPath();
+  ctx.moveTo(p.x - w * 0.28, p.y - 1);
+  ctx.lineTo(p.x - w * 0.62, p.y - w * 0.22);
+  ctx.moveTo(p.x + w * 0.28, p.y - 1);
+  ctx.lineTo(p.x + w * 0.62, p.y - w * 0.22);
+  ctx.stroke();
+  // 船首浪
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = '#dff3fa';
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y + 2, w * 0.52, Math.max(1.6, w * 0.055), 0, 0, TAU);
+  ctx.fill();
+  ctx.globalAlpha = 0.22;
+  ctx.beginPath();
+  ctx.ellipse(p.x + Math.sin(t * 1.6) * w * 0.05, p.y + 4, w * 0.7, Math.max(1.4, w * 0.045), 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBoat(p, e) {
+  const s = p.s;
+  const w = 13 * s, h = 3.4 * s;
+  if (w < 5) {
+    ctx.fillStyle = '#c8d8e2';
+    ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 2);
+    return;
+  }
+  foam(p, w, game.time + e.phase);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  // 船体
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.5, -h * 0.02);
+  ctx.lineTo(-w * 0.44, -h * 0.62);
+  ctx.lineTo(w * 0.44, -h * 0.62);
+  ctx.lineTo(w * 0.5, -h * 0.02);
+  ctx.closePath();
+  const hg = ctx.createLinearGradient(0, -h, 0, 0);
+  hg.addColorStop(0, '#4a5a63');
+  hg.addColorStop(1, '#1d262c');
+  ctx.fillStyle = hg; ctx.fill();
+  // 艏门
+  ctx.fillStyle = '#6b7a80';
+  ctx.fillRect(-w * 0.2, -h * 0.52, w * 0.4, h * 0.46);
+  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  for (let i = -1; i <= 1; i++) ctx.fillRect(-w * 0.2, -h * (0.46 - i * 0.13), w * 0.4, Math.max(0.7, h * 0.045));
+  // 舱室
+  ctx.fillStyle = '#333f47';
+  ctx.fillRect(-w * 0.14, -h * 0.95, w * 0.28, h * 0.36);
+  ctx.fillStyle = '#9fd4e6';
+  ctx.fillRect(-w * 0.08, -h * 0.88, w * 0.16, h * 0.13);
+  // 舷侧栏杆
+  ctx.strokeStyle = 'rgba(200,220,230,.5)';
+  ctx.lineWidth = Math.max(1, w * 0.012);
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.46, -h * 0.66); ctx.lineTo(w * 0.46, -h * 0.66);
+  ctx.stroke();
+  // 旗
+  const fh = h * 0.5;
+  ctx.strokeStyle = '#8a969e'; ctx.beginPath();
+  ctx.moveTo(w * 0.3, -h * 0.62); ctx.lineTo(w * 0.3, -h * 0.62 - fh); ctx.stroke();
+  ctx.fillStyle = '#c0392b';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.3, -h * 0.62 - fh);
+  ctx.lineTo(w * 0.3 + w * 0.12, -h * 0.62 - fh * 0.82);
+  ctx.lineTo(w * 0.3, -h * 0.62 - fh * 0.62);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+  if (e.flash > 0) {
+    ctx.save(); ctx.globalAlpha = e.flash * 5; ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(p.x, p.y - h * 0.4, w * 0.55, h * 0.7, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawShip(p, e) {
+  const s = p.s;
+  const w = 28 * s, h = 9 * s;
+  if (w < 8) { ctx.fillStyle = '#9fb2bd'; ctx.fillRect(p.x - 3, p.y - 2, 6, 3); return; }
+  foam(p, w, game.time + e.phase);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  const hg = ctx.createLinearGradient(0, -h, 0, 0);
+  hg.addColorStop(0, '#55636b'); hg.addColorStop(0.5, '#2f3a41'); hg.addColorStop(1, '#161d22');
+  ctx.fillStyle = hg;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.5, 0); ctx.lineTo(-w * 0.47, -h * 0.55);
+  ctx.lineTo(w * 0.47, -h * 0.55); ctx.lineTo(w * 0.5, 0);
+  ctx.closePath(); ctx.fill();
+  // 舰桥
+  ctx.fillStyle = '#3b4850';
+  ctx.fillRect(-w * 0.26, -h * 0.95, w * 0.5, h * 0.42);
+  ctx.fillStyle = '#a8d8e8';
+  for (let i = 0; i < 4; i++) ctx.fillRect(-w * 0.22 + i * w * 0.1, -h * 0.88, w * 0.06, h * 0.1);
+  // 桅杆
+  ctx.strokeStyle = '#6d7a82'; ctx.lineWidth = Math.max(1, w * 0.008);
+  ctx.beginPath(); ctx.moveTo(0, -h * 0.95); ctx.lineTo(0, -h * 1.35); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-w * 0.12, -h * 1.2); ctx.lineTo(w * 0.12, -h * 1.2); ctx.stroke();
+  // 艏门
+  ctx.fillStyle = '#77848b';
+  ctx.fillRect(-w * 0.17, -h * 0.5, w * 0.34, h * 0.44);
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  for (let i = 0; i < 3; i++) ctx.fillRect(-w * 0.17, -h * (0.42 - i * 0.12), w * 0.34, Math.max(1, h * 0.03));
+  ctx.restore();
+  if (e.flash > 0) {
+    ctx.save(); ctx.globalAlpha = e.flash * 5; ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(p.x, p.y - h * 0.45, w * 0.5, h * 0.75, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawHeli(p, e) {
+  const s = p.s;
+  const w = 13 * s;
+  if (w < 4) { ctx.fillStyle = '#8fa4b4'; ctx.fillRect(p.x - 2, p.y - 2, 4, 3); return; }
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  const spin = Math.abs(Math.cos(game.time * 22 + e.phase));
+  // 主旋翼
+  ctx.strokeStyle = 'rgba(205,228,242,.45)';
+  ctx.lineWidth = Math.max(1, w * 0.018);
+  ctx.beginPath();
+  ctx.ellipse(0, -w * 0.62, w * 0.66, w * 0.035 + w * 0.035 * spin, 0, 0, TAU);
+  ctx.stroke();
+  // 旋翼轴
+  ctx.fillStyle = '#59656d';
+  ctx.fillRect(-w * 0.02, -w * 0.62, w * 0.04, w * 0.14);
+  // 尾梁 + 尾桨
+  ctx.fillStyle = '#3c4a52';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.16, -w * 0.44); ctx.lineTo(w * 0.66, -w * 0.36);
+  ctx.lineTo(w * 0.66, -w * 0.29); ctx.lineTo(w * 0.16, -w * 0.2);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(205,228,242,.4)';
+  ctx.beginPath();
+  ctx.ellipse(w * 0.68, -w * 0.33, w * 0.035, w * 0.13 * spin, 0, 0, TAU);
+  ctx.fill();
+  // 机身
+  const bg = ctx.createLinearGradient(0, -w * 0.5, 0, -w * 0.06);
+  bg.addColorStop(0, '#66757e'); bg.addColorStop(0.55, '#39454d'); bg.addColorStop(1, '#1b2328');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.32, -w * 0.22);
+  ctx.quadraticCurveTo(-w * 0.34, -w * 0.5, -w * 0.02, -w * 0.5);
+  ctx.quadraticCurveTo(w * 0.3, -w * 0.48, w * 0.3, -w * 0.3);
+  ctx.quadraticCurveTo(w * 0.28, -w * 0.14, -w * 0.02, -w * 0.14);
+  ctx.quadraticCurveTo(-w * 0.3, -w * 0.14, -w * 0.32, -w * 0.22);
+  ctx.closePath(); ctx.fill();
+  // 座舱玻璃
+  ctx.fillStyle = 'rgba(150,220,245,.72)';
+  ctx.beginPath();
+  ctx.ellipse(-w * 0.17, -w * 0.34, w * 0.11, w * 0.1, -0.2, 0, TAU);
+  ctx.fill();
+  // 起落橇
+  ctx.strokeStyle = '#4a565d'; ctx.lineWidth = Math.max(1, w * 0.028);
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.18, -w * 0.14); ctx.lineTo(-w * 0.22, 0);
+  ctx.moveTo(w * 0.16, -w * 0.14); ctx.lineTo(w * 0.2, 0);
+  ctx.moveTo(-w * 0.3, 0); ctx.lineTo(w * 0.26, 0);
+  ctx.stroke();
+  // 航行灯
+  ctx.fillStyle = Math.sin(game.time * 6 + e.phase) > 0 ? '#ff5f57' : 'rgba(255,95,87,.18)';
+  ctx.beginPath(); ctx.arc(w * 0.66, -w * 0.34, Math.max(1.4, w * 0.028), 0, TAU); ctx.fill();
+  ctx.restore();
+  if (e.flash > 0) {
+    ctx.save(); ctx.globalAlpha = e.flash * 5; ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(p.x, p.y - w * 0.3, w * 0.45, w * 0.35, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+}
+
+/* ---------------- 前景：沙袋掩体 + 炮管 ---------------- */
+function drawParapet() {
+  const topY = VH - Math.max(88, VH * 0.17);
+  const off = -cam.yaw * 210;
+  ctx.save();
+  // 沙袋（两层）
+  const bagW = 78, bagH = 30;
+  for (let row = 0; row < 2; row++) {
+    const y = topY + row * (bagH * 0.82);
+    const shift = row * bagW * 0.5;
+    for (let i = -2; i < Math.ceil(VW / bagW) + 3; i++) {
+      const x = i * bagW + shift + (off % bagW);
+      const g = ctx.createLinearGradient(0, y, 0, y + bagH);
+      if (row === 0) { g.addColorStop(0, '#3a3427'); g.addColorStop(0.35, '#2a2519'); g.addColorStop(1, '#1a1710'); }
+      else { g.addColorStop(0, '#2b2619'); g.addColorStop(1, '#14120c'); }
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(x, y, bagW - 3, bagH, 12) : ctx.rect(x, y, bagW - 3, bagH);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.5)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,225,170,.06)';
+      ctx.beginPath();
+      ctx.moveTo(x + 8, y + bagH * 0.3);
+      ctx.lineTo(x + bagW - 14, y + bagH * 0.24);
+      ctx.stroke();
+    }
+  }
+  // 挡板阴影
+  const sg = ctx.createLinearGradient(0, topY + bagH * 1.6, 0, VH);
+  sg.addColorStop(0, 'rgba(0,0,0,0)');
+  sg.addColorStop(1, 'rgba(0,0,0,.55)');
+  ctx.fillStyle = sg;
+  ctx.fillRect(0, topY + bagH * 1.6, VW, VH);
+  ctx.restore();
+}
+
+function drawBarrel() {
+  const cx = VW / 2;
+  const recoil = (game.recoil || 0);
+  const tipY = VH * 0.5 + 62 + recoil * 2.4;
+  const baseY = VH + 20;
+  const w = curWeapon();
+  ctx.save();
+  const g = ctx.createLinearGradient(cx - 60, 0, cx + 60, 0);
+  g.addColorStop(0, '#10151a');
+  g.addColorStop(0.42, '#39434c');
+  g.addColorStop(0.58, '#2a323a');
+  g.addColorStop(1, '#0b0f13');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(cx - 68, baseY);
+  ctx.lineTo(cx - 13, tipY);
+  ctx.lineTo(cx + 13, tipY);
+  ctx.lineTo(cx + 68, baseY);
+  ctx.closePath(); ctx.fill();
+  // 炮口制退器
+  ctx.fillStyle = '#454f58';
+  ctx.fillRect(cx - 17, tipY - 9, 34, 11);
+  ctx.fillStyle = 'rgba(0,0,0,.55)';
+  ctx.beginPath(); ctx.ellipse(cx, tipY - 4, 12, 5, 0, 0, TAU); ctx.fill();
+  // 高光
+  ctx.strokeStyle = 'rgba(190,215,235,.22)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx - 54, baseY); ctx.lineTo(cx - 7, tipY + 6);
+  ctx.stroke();
+  // 枪口焰
+  if (game.flashT > 0) {
+    const f = game.flashT / 0.12;
+    ctx.globalCompositeOperation = 'lighter';
+    const fg = ctx.createRadialGradient(cx, tipY, 0, cx, tipY, 150 * f);
+    fg.addColorStop(0, `rgba(255,240,200,${0.9 * f})`);
+    fg.addColorStop(0.35, `rgba(255,170,70,${0.5 * f})`);
+    fg.addColorStop(1, 'rgba(255,120,40,0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.arc(cx, tipY, 150 * f, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // 机枪的连续小枪口焰
+  if (w.id === 'mg' && game.cd > w.interval - 0.03 && game.flashT <= 0) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(255,210,130,.5)';
+    ctx.beginPath(); ctx.arc(cx, tipY - 4, 16, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.restore();
+}
+
+function drawCrosshair() {
+  const cx = VW / 2, cy = VH / 2;
+  const w = curWeapon();
+  const over = game.overheat;
+  const col = over ? 'rgba(255,95,87,.95)' : 'rgba(255,214,140,.92)';
+  const gap = 9 + (w.id === 'mg' ? (wantFireNow() ? 6 : 0) : 3);
+  ctx.save();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(cx, cy, gap + 12, 0, TAU); ctx.stroke();
+  ctx.beginPath();
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    ctx.moveTo(cx + dx * gap, cy + dy * gap);
+    ctx.lineTo(cx + dx * (gap + 8), cy + dy * (gap + 8));
+  }
+  ctx.stroke();
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.arc(cx, cy, 1.7, 0, TAU); ctx.fill();
+  // 命中标记
+  if (game.hitT > 0) {
+    const a = game.hitT / 0.16;
+    ctx.strokeStyle = `rgba(255,255,255,${a})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      ctx.moveTo(cx + sx * 7, cy + sy * 7);
+      ctx.lineTo(cx + sx * 14, cy + sy * 14);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function wantFireNow() { return ctl.live ? ctl.aDown : (keys.has(' ') || mouseDown); }
+
+function drawEffects() {
+  // 曳光弹
+  for (const t of tracers) {
+    const a = clamp(t.life / t.max, 0, 1);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = a * 0.9;
+    ctx.strokeStyle = t.color;
+    ctx.lineWidth = t.w * (0.5 + a * 0.5);
+    ctx.beginPath(); ctx.moveTo(t.x1, t.y1); ctx.lineTo(t.x2, t.y2); ctx.stroke();
+    ctx.restore();
+  }
+  // 第一遍：烟与闪光（垫在火焰下面）
+  for (const p of parts) {
+    const a = clamp(p.life / p.max, 0, 1);
+    if (p.kind === 'smoke') {
+      ctx.globalAlpha = a * 0.34;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1.7 - a * 0.7), 0, TAU); ctx.fill();
+    } else if (p.kind === 'flash') {
+      const r = p.size * (1.45 - a * 0.5);
+      const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      gr.addColorStop(0, `rgba(255,236,190,${0.75 * a})`);
+      gr.addColorStop(0.4, `rgba(255,166,70,${0.42 * a})`);
+      gr.addColorStop(1, 'rgba(255,110,40,0)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+    }
+  }
+  // 第二遍：火焰与火星
+  for (const p of parts) {
+    const a = clamp(p.life / p.max, 0, 1);
+    if (p.kind === 'fire') {
+      const r = p.size * (0.5 + a * 0.85);
+      const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      gr.addColorStop(0, p.color);
+      gr.addColorStop(0.55, p.color);
+      gr.addColorStop(1, 'rgba(255,80,20,0)');
+      ctx.globalAlpha = Math.min(1, a * 1.5);
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+    } else if (p.kind === 'spark') {
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+    }
+  }
+  ctx.globalAlpha = 1;
+  // 飘字
+  for (const f of floats) {
+    const a = clamp(f.life / f.max, 0, 1);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = f.color;
+    ctx.font = '700 18px ui-monospace,Menlo,monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'left';
+}
+
+function render() {
+  const W = VW, H = VH;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  view.f = (H / 2) / Math.tan(FOV_Y / 2);
+  view.cx = W / 2 + view.shakeX + rnd(-0.6, 0.6);
+  view.cy = H / 2 + view.shakeY + rnd(-0.6, 0.6);
+  const hy = view.cy + view.f * Math.tan(cam.pitch);
+
+  drawSky(hy);
+  drawSea(hy);
+  drawSand();
+  drawEnemies();
+  drawEffects();
+  drawParapet();
+  drawBarrel();
+  drawCrosshair();
+
+  // 暗角
+  const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(0,0,0,.62)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, W, H);
+
+  // 受伤红闪
+  if (game.hurtT > 0) {
+    const a = game.hurtT / 0.5;
+    const rg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.2, W / 2, H / 2, Math.max(W, H) * 0.7);
+    rg.addColorStop(0, 'rgba(255,40,30,0)');
+    rg.addColorStop(1, `rgba(255,40,30,${0.55 * a})`);
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+  } else if (game.state === 'playing' && game.hp <= 30) {
+    const pulse = 0.12 + Math.sin(game.time * 5) * 0.06;
+    const rg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.7);
+    rg.addColorStop(0, 'rgba(255,40,30,0)');
+    rg.addColorStop(1, `rgba(255,40,30,${pulse})`);
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+}
+
+/* =========================================================================
+   7. 雷达与 HUD
+   ========================================================================= */
+function drawRadar() {
+  const S = 132, R = 56, cx = S / 2, cy = S / 2;
+  rctx.clearRect(0, 0, S, S);
+  rctx.save();
+  rctx.beginPath(); rctx.arc(cx, cy, R + 5, 0, TAU);
+  rctx.fillStyle = 'rgba(6,16,24,.72)'; rctx.fill();
+  rctx.strokeStyle = 'rgba(61,219,196,.35)'; rctx.lineWidth = 1; rctx.stroke();
+  // 网格
+  rctx.strokeStyle = 'rgba(61,219,196,.16)';
+  for (let i = 1; i <= 2; i++) {
+    rctx.beginPath(); rctx.arc(cx, cy, R * i / 3, 0, TAU); rctx.stroke();
+  }
+  rctx.beginPath();
+  rctx.moveTo(cx - R, cy); rctx.lineTo(cx + R, cy);
+  rctx.moveTo(cx, cy - R); rctx.lineTo(cx, cy + R);
+  rctx.stroke();
+  // 扫描线
+  const ang = game.time * 1.6 % TAU;
+  const sg = rctx.createLinearGradient(cx, cy, cx + Math.sin(ang) * R, cy - Math.cos(ang) * R);
+  sg.addColorStop(0, 'rgba(61,219,196,.5)');
+  sg.addColorStop(1, 'rgba(61,219,196,0)');
+  rctx.strokeStyle = sg; rctx.lineWidth = 1.5;
+  rctx.beginPath(); rctx.moveTo(cx, cy);
+  rctx.lineTo(cx + Math.sin(ang) * R, cy - Math.cos(ang) * R); rctx.stroke();
+  // 视野扇形
+  rctx.fillStyle = 'rgba(255,179,71,.10)';
+  rctx.beginPath(); rctx.moveTo(cx, cy);
+  rctx.arc(cx, cy, R, -Math.PI / 2 - 0.5 + cam.yaw, -Math.PI / 2 + 0.5 + cam.yaw);
+  rctx.closePath(); rctx.fill();
+  // 敌情
+  for (const e of enemies) {
+    const d = Math.hypot(e.x, e.z) / 250;
+    if (d > 1) continue;
+    const a = Math.atan2(e.x, e.z);
+    const px = cx + Math.sin(a) * d * R;
+    const py = cy - Math.cos(a) * d * R;
+    rctx.fillStyle = e.kind === 'ship' ? '#ff5f57' : e.kind === 'heli' ? '#69b7ff' : '#ffb347';
+    rctx.beginPath(); rctx.arc(px, py, e.kind === 'ship' ? 3.2 : 2.2, 0, TAU); rctx.fill();
+  }
+  // 自己
+  rctx.fillStyle = '#3ddbc4';
+  rctx.beginPath(); rctx.moveTo(cx, cy - 5); rctx.lineTo(cx - 3.4, cy + 3); rctx.lineTo(cx + 3.4, cy + 3);
+  rctx.closePath(); rctx.fill();
+  rctx.restore();
+}
+
+let hudCache = {};
+function syncHud() {
+  const hp = Math.max(0, Math.round(game.hp));
+  if (hudCache.hp !== hp) {
+    hudCache.hp = hp;
+    $('hpNum').textContent = hp;
+    $('hpFill').style.width = hp + '%';
+    $('hpFill').classList.toggle('low', hp <= 35);
+  }
+  if (hudCache.score !== game.score) {
+    hudCache.score = game.score;
+    $('scoreLbl').innerHTML = game.score + '<small>分</small>';
+  }
+  if (hudCache.wave !== game.wave) {
+    hudCache.wave = game.wave;
+    $('waveLbl').textContent = game.wave ? `第 ${game.wave} 波` : '准备登陆';
+  }
+  const left = enemies.length + game.spawnQueue.length;
+  if (hudCache.left !== left) {
+    hudCache.left = left;
+    $('enemyNum').textContent = left;
+    $('waveFill').style.width = clamp(left / 12 * 100, 0, 100) + '%';
+  }
+  const w = curWeapon();
+  const ammoKey = w.id + ':' + game.ammo[game.wi];
+  if (hudCache.ammo !== ammoKey) {
+    hudCache.ammo = ammoKey;
+    const ammo = game.ammo[game.wi];
+    $('ammoLbl').innerHTML = ammo === Infinity
+      ? `${w.name} <span>· 无限弹药</span>`
+      : `${w.name} <span>· ${ammo} 发</span>`;
+  }
+  if (hudCache.wi !== game.wi) {
+    hudCache.wi = game.wi;
+    [...$('chips').children].forEach((c, i) => c.classList.toggle('on', i === game.wi));
+  }
+  $('heatWrap').classList.toggle('show', w.id === 'mg');
+  if (w.id === 'mg') $('heatFill').style.width = clamp(game.heat, 0, 100) + '%';
+}
+
+/* =========================================================================
+   8. 输入
+   ========================================================================= */
+window.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+  const k = e.key.toLowerCase();
+  keys.add(k);
+  if (k === ' ') e.preventDefault();
+  if (k === 'p' || k === 'escape') { togglePause(); return; }
+  if (k === 'enter') {
+    if (game.state === 'ready' || game.state === 'over') startGame();
+    return;
+  }
+  if (k === 'q' || k === 'b') {
+    if (demoTimer !== null) demoB = 2;
+    if (game.state === 'playing' && !game.paused) switchWeapon(1);
+    return;
+  }
+  if (k === '1' || k === '2' || k === '3') {
+    if (game.state !== 'playing') return;
+    const i = +k - 1;
+    if (i !== game.wi) { game.wi = i; game.cd = Math.max(game.cd, 0.15); SFX.swap(); syncHud(); }
+  }
+});
+window.addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); });
+window.addEventListener('blur', () => { keys.clear(); mouseDown = false; });
+
+canvas.addEventListener('mousemove', e => {
+  if ((ctl.live && !ctl.demo) || game.state !== 'playing' || game.paused) return;
+  const cx = VW / 2, cy = VH / 2;
+  manual.yaw = clamp((e.clientX - cx) / cx * 84, -70, 70);
+  manual.pitch = clamp((cy - e.clientY) / cy * 36, -14, 32);
+});
+canvas.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  mouseDown = true;
+  SFX.unlock();
+});
+window.addEventListener('mouseup', () => { mouseDown = false; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+/* =========================================================================
+   9. 串口连接（沿用 handpy-web 模板的连接生命周期）
+   ========================================================================= */
+const connectButton = $('btnConnect');
+const disconnectButton = $('btnDisconnect');
+const demoButton = $('btnDemo');
+const firmwareHint = $('firmwareHint');
+const serialAvailable = 'serial' in navigator;
+let connection = null;
+let demoTimer = null, demoB = 0;
+
+async function disconnect(session, status = '已断开') {
+  if (!session || session.closing) return;
+  session.closing = true;
+  disconnectButton.disabled = true;
+  if (session.reader) {
+    try { await session.reader.cancel(); } catch {}
+    try { await session.readTask; } catch {}
+  }
+  if (session.writer) {
+    try { await session.sensorLink?.leaveRaw(); } catch {}
+    session.writer.releaseLock();
+    session.writer = null;
+  }
+  try { await session.port.close(); } catch (error) {
+    if (error.name !== 'InvalidStateError') log('关闭串口失败：' + error.message, 'warn');
+  } finally {
+    connection = null;
+    resetReadings();
+    setStatus(status);
+    connectButton.disabled = false;
+    disconnectButton.hidden = true;
+    $('protocol').disabled = demoButton.disabled = false;
+  }
+}
+
+async function readPort(session) {
+  const reader = session.reader;
+  try {
+    while (!session.closing) {
+      const { value, done } = await reader.read();
+      if (done || session.closing) break;
+      if (value?.length) session.sensorLink.receive(value);
+    }
+  } finally {
+    reader.releaseLock();
+    session.reader = null;
+  }
+}
+
+async function connect() {
+  if (!serialAvailable || !window.HandpyWeb || connection || connectButton.disabled) return;
+  if (demoTimer !== null) demo();
+  SFX.unlock();
+  firmwareHint.hidden = true;
+  const mode = $('protocol').value;
+  connectButton.disabled = demoButton.disabled = $('protocol').disabled = true;
+  setStatus('请选择掌控板串口', 'wait');
+  let phase = '选择串口';
+  let session;
+  try {
+    const port = await navigator.serial.requestPort();
+    const { usbVendorId, usbProductId } = port.getInfo();
+    const nativeUsb = usbVendorId === 0x303A && usbProductId === 0x1001;
+    phase = '打开串口';
+    setStatus('正在打开串口…', 'wait');
+    await port.open({ baudRate: 115200 });
+    session = { port, closing: false, receivedSample: false };
+    connection = session;
+    disconnectButton.disabled = false;
+    disconnectButton.hidden = false;
+    resetReadings();
+    setStatus('串口已打开，等待传感器数据…', 'wait');
+    const usbId = v => v?.toString(16).toUpperCase().padStart(4, '0') ?? '未知';
+    log(`串口已打开（115200，USB ${usbId(usbVendorId)}:${usbId(usbProductId)}）`);
+
+    if (!nativeUsb) {
+      try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch {}
+    }
+    if (session.closing) return;
+    phase = '传感器连接';
+    session.writer = port.writable.getWriter();
+    session.sensorLink = HandpyWeb.createSensorLink({
+      writer: session.writer, nativeUsb, mode, closing: () => session.closing,
+      onProgress(text) {
+        // 识别成功后 board-serial 会再推一次“实时数据 · …”，这里不能把状态点退回等待色
+        setStatus(text, text.startsWith('实时数据') ? 'on' : 'wait');
+      },
+      onProtocol(name) {
+        setStatus(`实时数据 · ${name}`, 'on');
+        log(`已识别 ${name}，正在读取板载传感器`, 'ok');
+      },
+      onSample(sample) {
+        session.receivedSample = true;
+        onSample(sample);
+      },
+    });
+    session.reader = port.readable.getReader();
+    session.readTask = readPort(session);
+    session.readTask.then(() => {
+      if (!session.closing) {
+        log('串口读取已停止，可重新连接。', 'warn');
+        void disconnect(session, '串口读取已停止');
+      }
+    }, error => {
+      if (!session.closing) {
+        log('读取中断：' + error.message, 'warn');
+        void disconnect(session, '串口读取中断');
+      }
+    });
+    await session.sensorLink.run();
+  } catch (error) {
+    if (session?.closing) return;
+    if (phase === '选择串口' && error.name === 'NotFoundError') {
+      setStatus('未选择串口');
+      log('未选择串口。如果列表为空，请确认设备管理器里仍有掌控板的 COM 端口。', 'warn');
+      return;
+    }
+    if (session && !session.receivedSample) {
+      log(`${phase}失败：${error.message}`, 'warn');
+      await disconnect(session, '已检测到掌控板，暂无传感器数据');
+      firmwareHint.hidden = false;
+      return;
+    }
+    const advice = session ? '请检查 USB 连接后重试。' : '请关闭占用串口的程序，然后重新连接。';
+    log(`${phase}失败：${error.message}。${advice}`, 'err');
+    if (session) await disconnect(session, `${phase}失败`);
+    else setStatus(`${phase}失败`, 'err');
+  } finally {
+    if (!session) {
+      connectButton.disabled = demoButton.disabled = $('protocol').disabled = false;
+    }
+  }
+}
+
+function demo() {
+  firmwareHint.hidden = true;
+  if (demoTimer !== null) {
+    clearInterval(demoTimer);
+    demoTimer = null;
+    demoButton.textContent = '演示数据';
+    resetReadings();
+    setStatus('未连接 · 可用键盘鼠标试玩');
+    return;
+  }
+  SFX.unlock();
+  demoButton.textContent = '停止演示';
+  setStatus('演示数据 · 键鼠合成掌控板读数', 'wait');
+  log('演示模式：用键盘鼠标合成加速度与按键，走与真机相同的解析路径');
+  demoTimer = setInterval(() => {
+    // 把键鼠瞄准反算成加速度，保证 onSample 里的映射逻辑与真机一致
+    const gy = GAIN_YAW * ctl.sens, gp = GAIN_PITCH * ctl.sens;
+    const yawR = clamp(manual.yaw / gy, -89, 89) * RAD;
+    const pitchR = clamp(manual.pitch / gp, -89, 89) * RAD;
+    const ax = -Math.sin(pitchR) * 1000;
+    const ay = -Math.sin(yawR) * 1000;
+    const az = -Math.sqrt(Math.max(0, 1e6 - ax * ax - ay * ay));
+    const A = keys.has(' ') || mouseDown;
+    const B = demoB > 0;
+    if (demoB > 0) demoB--;
+    onSample({ source: 'demo', accel: [ax, ay, az], buttons: { A, B }, ticksMs: Date.now() });
+  }, 100);
+}
+
+/* =========================================================================
+   10. 启动
+   ========================================================================= */
+function buildChips() {
+  const box = $('chips');
+  WEAPONS.forEach((w, i) => {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.innerHTML = `<i>${i + 1}</i>${w.short}`;
+    b.addEventListener('click', () => {
+      SFX.unlock();
+      if (game.state !== 'playing') return;
+      if (i === game.wi) return;
+      game.wi = i;
+      game.cd = Math.max(game.cd, 0.15);
+      SFX.swap();
+      syncHud();
+    });
+    box.appendChild(b);
+  });
+}
+
+let lastT = 0;
+function loop(t) {
+  const dt = Math.min(0.05, Math.max(0.0005, (t - lastT) / 1000 || 0.016));
+  lastT = t;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+function boot() {
+  resize();
+  buildChips();
+  syncHud();
+  updatePanel();
+  setStatus(serialAvailable ? '未连接 · 可用键盘鼠标试玩' : '此浏览器不支持 Web Serial');
+  if (!serialAvailable) {
+    connectButton.disabled = true;
+    log('当前浏览器不支持 Web Serial，请用桌面版 Chrome / Edge 打开本页；也可以先用「演示数据」或键盘鼠标试玩。', 'warn');
+  }
+  if (!window.HandpyWeb) {
+    connectButton.disabled = true;
+    log('采样脚本未加载，请确认 board-serial.js 与本页在同一目录。', 'err');
+  } else {
+    log('炮台就绪：连接掌控板，或直接点「开始战斗」用键鼠试玩');
+  }
+  lastT = performance.now();
+  requestAnimationFrame(loop);
+}
+
+connectButton.addEventListener('click', connect);
+disconnectButton.addEventListener('click', () => void disconnect(connection));
+demoButton.addEventListener('click', demo);
+$('btnStart').addEventListener('click', startGame);
+$('btnRestart').addEventListener('click', startGame);
+$('btnResume').addEventListener('click', () => {
+  if (game.state === 'playing') { togglePause(false); return; }
+  // 非战斗状态下的“返回”：回到开始页或结算页
+  $('pauseScreen').hidden = true;
+  if (game.state === 'over') { $('overScreen').hidden = false; }
+  else { $('startScreen').hidden = false; $('overlay').classList.remove('show'); }
+});
+$('btnHelp').addEventListener('click', () => {
+  if (game.state === 'playing') { togglePause(); return; }
+  $('overlay').classList.add('show');
+  $('startScreen').hidden = true;
+  $('overScreen').hidden = true;
+  $('pauseScreen').hidden = false;
+  $('btnResume').textContent = '返回';
+});
+$('btnSound').addEventListener('click', () => {
+  SFX.unlock();
+  const m = !SFX.muted;
+  SFX.setMuted(m);
+  $('btnSound').textContent = m ? '🔇' : '🔊';
+});
+$('btnCtlMin').addEventListener('click', () => {
+  $('ctl').classList.toggle('min');
+  $('btnCtlMin').textContent = $('ctl').classList.contains('min') ? '+' : '–';
+});
+$('sens').addEventListener('input', e => { ctl.sens = +e.target.value; });
+$('invX').addEventListener('click', () => {
+  ctl.invX = !ctl.invX;
+  $('invX').classList.toggle('on', ctl.invX);
+  toast(ctl.invX ? '前后已反向' : '前后恢复正向', 800);
+});
+$('invY').addEventListener('click', () => {
+  ctl.invY = !ctl.invY;
+  $('invY').classList.toggle('on', ctl.invY);
+  toast(ctl.invY ? '左右已反向' : '左右恢复正向', 800);
+});
+window.addEventListener('pagehide', () => { if (connection) void disconnect(connection); });
+
+// 调试/扩展入口：方便课堂调试与自动化验证
+window.BeachDefense = { game, enemies, rockets, cam, ctl, WEAPONS, startGame, onSample };
+
+boot();
+})();
+</script>
+</body>
+</html>

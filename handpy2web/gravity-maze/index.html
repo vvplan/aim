@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>倾斜滚球迷宫 · 掌控板 3D 体感游戏</title>
+<!--
+  掌控板互动网页 · 3D 倾斜滚球迷宫
+  依赖同目录 board-serial.js（Web Serial 采样）。用桌面 Chrome / Edge 打开。
+  A 键开始 / 继续，B 键暂停。没有硬件时点「演示数据」。
+-->
+<style>
+  :root{
+    --ink:#e8eef7; --muted:#8b9bb0; --line:#243244; --panel:#121a25;
+    --accent:#f5a623; --ok:#4ade80; --warn:#fbbf24; --err:#fb7185;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;padding:18px 22px 22px;background:#080c12;color:var(--ink);
+    font:14px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    display:flex;flex-direction:column;gap:10px;min-height:100%;
+  }
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  h1{font-size:17px;margin:0;letter-spacing:.3px;}
+  h1 span{color:var(--accent);}
+  .muted{color:var(--muted);font-size:12.5px;}
+  #status{margin-left:auto;font-size:12.5px;color:var(--muted);
+          border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:#0d141d;}
+  #status.live{color:#a7f3d0;border-color:#1f5c46;background:#0c1f1a;}
+  .toolbar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;}
+  select{font:inherit;font-size:12.5px;padding:6px 8px;border-radius:8px;
+         border:1px solid var(--line);background:#0d141d;color:var(--ink);}
+  button{font:inherit;font-size:12.5px;padding:7px 14px;border-radius:8px;
+         border:1px solid var(--line);background:#0f1720;color:var(--ink);cursor:pointer;
+         transition:border-color .15s,background .15s;}
+  button:hover:not(:disabled){border-color:#3a4d66;background:#141e2a;}
+  button.primary{background:var(--accent);color:#20160a;border-color:var(--accent);font-weight:600;}
+  button.primary:hover:not(:disabled){background:#ffb944;}
+  button:disabled{opacity:.4;cursor:not-allowed;}
+  #firmwareHint{margin:0;padding:9px 13px;border:1px solid #6b5220;border-radius:9px;
+                background:#221a09;color:#f0cf8e;font-size:12.5px;}
+  #firmwareHint a{color:#ffd98a;font-weight:600;}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 296px;gap:14px;align-items:start;}
+  @media (max-width:900px){ .layout{grid-template-columns:1fr;} }
+
+  .stage{position:relative;border-radius:16px;overflow:hidden;
+         border:1px solid var(--line);background:#080c12;aspect-ratio:4/3;max-height:64vh;
+         box-shadow:0 20px 50px rgba(0,0,0,.45) inset,0 10px 30px rgba(0,0,0,.35);}
+  #board{display:block;width:100%;height:100%;}
+  .stage:fullscreen{width:100vw;height:100vh;max-height:none;aspect-ratio:auto;
+                    border-radius:0;border:none;background:#080c12;}
+  .stage:fullscreen #board{height:100%;}
+
+  .hud{position:absolute;top:12px;left:12px;display:flex;gap:8px;pointer-events:none;z-index:3;flex-wrap:wrap;max-width:calc(100% - 130px);}
+  .pill{background:rgba(10,16,24,.72);border:1px solid rgba(90,115,145,.35);
+        border-radius:9px;padding:5px 11px;font-size:12px;letter-spacing:.2px;
+        backdrop-filter:blur(6px);font-variant-numeric:tabular-nums;}
+  .pill b{color:var(--accent);font-weight:600;}
+  .pill.warn b{color:#fb7185;}
+  #btnFull{position:absolute;top:10px;right:10px;z-index:4;font-size:12px;padding:6px 12px;
+           background:rgba(10,16,24,.72);border:1px solid rgba(90,115,145,.35);
+           backdrop-filter:blur(6px);color:#c9d6e6;}
+  #btnFull:hover{background:rgba(20,30,42,.9);border-color:#3d5170;}
+
+  .setting{margin-top:6px;}
+  .setting label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px;}
+  .setting label b{color:var(--accent);font-variant-numeric:tabular-nums;}
+  input[type=range]{width:100%;height:18px;accent-color:var(--accent);cursor:pointer;}
+  .mini{margin-top:8px;width:100%;font-size:11.5px;padding:5px 10px;color:var(--muted);}
+  .recstrip{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:6px;}
+  .recstrip .chip{background:#0a1017;border:1px solid #1b2736;border-radius:7px;
+                  padding:5px 2px;text-align:center;line-height:1.25;}
+  .recstrip .chip i{display:block;font-style:normal;font-size:9.5px;color:#6d7f94;letter-spacing:.5px;}
+  .recstrip .chip b{font-size:11.5px;color:#cfe0f2;font-variant-numeric:tabular-nums;}
+  .recstrip .chip.empty b{color:#3f4d5e;}
+
+  .formula{margin-top:8px;padding:8px 10px;border-radius:9px;background:#0a1017;
+           border:1px solid #1b2736;font:10px/1.6 ui-monospace,Menlo,Consolas,monospace;
+           color:#93a7bd;white-space:pre;overflow-x:auto;}
+  .formula em{color:var(--accent);font-style:normal;}
+  .formula i{color:#7dd3fc;font-style:normal;}
+  .pill.best b{color:#7dd3fc;}
+
+  #overlay{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;
+           align-items:center;justify-content:center;gap:10px;text-align:center;
+           background:radial-gradient(62% 62% at 50% 45%,rgba(6,10,16,.55),rgba(6,10,16,.86));
+           backdrop-filter:blur(2px);transition:opacity .18s;}
+  #overlay[hidden]{display:none;}
+  #ovTitle{font-size:26px;font-weight:700;letter-spacing:1px;}
+  #ovSub{font-size:13px;color:var(--muted);max-width:78%;}
+  .keycap{display:inline-block;min-width:22px;padding:1px 7px;margin:0 2px;
+          border:1px solid #3d5170;border-bottom-width:2px;border-radius:5px;
+          background:#141d28;font-weight:600;color:var(--ink);font-size:12px;}
+
+  .padbar{position:absolute;bottom:12px;left:12px;right:12px;z-index:3;display:flex;
+          gap:8px;align-items:center;justify-content:center;pointer-events:none;}
+  .padbar button{pointer-events:auto;background:rgba(14,21,30,.82);backdrop-filter:blur(6px);}
+  .padbar button:first-child{border-color:#7a5a1d;color:#ffd08a;}
+  .padbar .hint{font-size:11.5px;color:#7b8ba0;}
+
+  .panel{display:flex;flex-direction:column;gap:9px;min-width:0;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:10px 13px;}
+  .card h2{margin:0 0 6px;font-size:11.5px;font-weight:600;letter-spacing:1.2px;
+           text-transform:uppercase;color:#7e8fa6;}
+  details.card summary{list-style:none;cursor:pointer;font-size:11.5px;font-weight:600;
+           letter-spacing:1.2px;text-transform:uppercase;color:#7e8fa6;
+           display:flex;align-items:center;gap:6px;user-select:none;}
+  details.card summary::-webkit-details-marker{display:none;}
+  details.card summary::before{content:"▸";font-size:10px;transition:transform .15s;color:#4b5d72;}
+  details.card[open] summary::before{transform:rotate(90deg);}
+  details.card summary:hover{color:#a9bacd;}
+  .kv{display:flex;justify-content:space-between;gap:10px;padding:3.5px 0;
+      border-top:1px dashed #1e2a39;font-size:12.5px;}
+  .kv:first-of-type{border-top:none;}
+  .kv span{color:var(--muted);}
+  .kv b{font-weight:500;font-variant-numeric:tabular-nums;}
+
+  .tilt{position:relative;height:74px;margin:4px 0 2px;border-radius:10px;
+        border:1px solid #1e2a39;background:
+        radial-gradient(circle at 50% 50%,#16202c 0%,#0d141d 72%);overflow:hidden;}
+  .tilt::before,.tilt::after{content:"";position:absolute;background:#1b2836;}
+  .tilt::before{left:0;right:0;top:50%;height:1px;}
+  .tilt::after{top:0;bottom:0;left:50%;width:1px;}
+  #dot{position:absolute;width:12px;height:12px;border-radius:50%;left:50%;top:50%;
+       margin:-6px 0 0 -6px;background:var(--accent);
+       box-shadow:0 0 12px rgba(245,166,35,.8);transition:transform .06s linear;}
+
+  .checks{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);}
+  .checks label{display:flex;align-items:center;gap:6px;cursor:pointer;}
+  input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;}
+
+  #log{margin:0;background:#0a1017;border:1px solid var(--line);border-radius:10px;
+       padding:7px 9px;height:74px;overflow-y:auto;
+       font:11.5px/1.65 ui-monospace,Menlo,Consolas,monospace;color:#9db0c6;}
+  #log .err{color:#fb7185;} #log .ok{color:#5eead4;} #log .warn{color:#fcd34d;}
+</style>
+</head>
+<body>
+  <header>
+    <h1>倾斜滚球迷宫 <span>· 掌控板 3D</span></h1>
+    <span class="muted">A 开始 / 继续 · B 暂停</span>
+    <span id="status" role="status">未连接</span>
+  </header>
+
+  <div class="toolbar">
+    <label for="protocol" class="muted">连接模式</label>
+    <select id="protocol">
+      <option value="auto">自动识别</option>
+      <option value="micropython">mPython 官方固件</option>
+      <option value="firmata">FirmataExpress</option>
+    </select>
+    <button id="btnConnect" class="primary">连接掌控板</button>
+    <button id="btnDisconnect" hidden>断开连接</button>
+    <button id="btnDemo">演示数据</button>
+  </div>
+
+  <p id="connectHint" class="muted">
+    通过 USB 读取板载传感器。mPython 固件会用 Ctrl-C 暂停板上正在运行的程序，断开后按板子 RESET 即可恢复。
+  </p>
+
+  <p id="firmwareHint" role="status" hidden>
+    已检测到掌控板，但收不到可用的传感器数据，常见原因是固件不兼容。
+    请到 <a href="https://online.mpython.cn/" target="_blank" rel="noopener noreferrer">mPython 在线平台</a>
+    选择对应板型更新固件，然后回到本页重新连接。
+  </p>
+
+  <div class="layout">
+    <div class="stage">
+      <canvas id="board"></canvas>
+
+      <div class="hud">
+        <div class="pill">第 <b id="hLevel">1</b> 关</div>
+        <div class="pill">得分 <b id="hScore">1000</b></div>
+        <div class="pill">用时 <b id="hTime">0.0</b>s</div>
+        <div class="pill" id="pillHits">撞墙 <b id="hHits">0</b></div>
+        <div class="pill">最高 <b id="hBest">—</b></div>
+      </div>
+      <button id="btnFull" title="全屏（F）">⛶ 全屏</button>
+
+      <div id="overlay">
+        <div id="ovTitle">按 A 键开始</div>
+        <div id="ovSub">倾斜掌控板控制小球，滚进青色洞口过关。B 键暂停。</div>
+      </div>
+
+      <div class="padbar">
+        <button id="btnA">A · 开始 / 继续</button>
+        <button id="btnB">B · 暂停</button>
+        <span class="hint">键盘 <span class="keycap">空格</span> = A　<span class="keycap">P</span> = B</span>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <div class="card">
+        <h2>倾斜输入</h2>
+        <div class="tilt"><div id="dot"></div></div>
+        <div class="kv"><span>加速度 X / Y / Z</span><b id="vAcc">—</b></div>
+        <div class="kv"><span>左右倾 / 前后倾</span><b id="vTilt">—</b></div>
+        <div class="kv"><span>按键 A / B</span><b id="vBtn">—</b></div>
+        <div class="kv"><span>数据源</span><b id="vSrc">—</b></div>
+        <div class="kv"><span>采样帧率</span><b id="vFps">—</b></div>
+      </div>
+
+      <div class="card">
+        <h2>计分</h2>
+        <div class="kv"><span>本关得分</span><b id="vLevelScore">1000</b></div>
+        <div class="kv"><span>累计总分</span><b id="vTotal">0</b></div>
+        <div class="kv"><span>撞墙·触边 / 掉洞</span><b id="vPenalty">0 / 0</b></div>
+        <div class="setting">
+          <label>撞墙扣分 <b><span id="vHitPenalty">15</span> 分/次</b></label>
+          <input type="range" id="hitPenalty" min="0" max="50" step="5" value="15">
+        </div>
+        <div class="formula" id="formula"></div>
+      </div>
+
+      <div class="card">
+        <h2>历史最高分</h2>
+        <div class="kv" style="border:none;padding-top:0"><span>最高总分</span><b id="recTotal">—</b></div>
+        <div id="recList" class="recstrip"></div>
+        <button id="btnClearRec" class="mini">清空历史记录</button>
+      </div>
+
+      <details class="card">
+        <summary>方向校准</summary>
+        <div class="checks" style="margin-top:8px">
+          <label><input type="checkbox" id="invX"> 左右反向</label>
+          <label><input type="checkbox" id="invY"> 前后反向</label>
+        </div>
+        <p class="muted" style="margin:8px 0 0;line-height:1.5;">
+          倾斜时小球方向反了，就勾选对应项。设置会自动保存。
+        </p>
+      </details>
+
+      <details class="card">
+        <summary>运行日志</summary>
+        <div id="log" style="margin-top:8px"></div>
+      </details>
+    </aside>
+  </div>
+
+<script src="board-serial.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  /* =========================================================
+     1. 连接与采样（沿用模板骨架，勿删）
+     ========================================================= */
+  const TOUCH_KEYS = ['P', 'Y', 'T', 'H', 'O', 'N'];
+  const GESTURE = { 0:'无',1:'朝上',2:'朝下',3:'向左',4:'向右',5:'正面朝上',
+                    6:'正面朝下',7:'失重',8:'3g',9:'6g',10:'8g',11:'摇晃' };
+
+  function log(msg, kind = '') {
+    const d = document.createElement('div');
+    d.className = kind;
+    d.textContent = `[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] ${msg}`;
+    const box = $('log');
+    box.appendChild(d);
+    if (box.childElementCount > 80) box.firstElementChild.remove();
+    box.scrollTop = box.scrollHeight;
+  }
+  const setStatus = t => {
+    const el = $('status');
+    el.textContent = t;
+    el.classList.toggle('live', /^实时数据/.test(t));
+  };
+
+  const input = {
+    gx: 0, gz: 0,            // 平滑后的重力分量（-1..1）
+    tgx: 0, tgz: 0,          // 最近一帧的目标值
+    lastSampleAt: 0,
+    btnA: false, btnB: false,
+    prevA: false, prevB: false,
+    accel: null, source: '—',
+  };
+  const frames = [];
+
+  /* ---------- 读数 → 输入 ---------- */
+  function handleSample(sample) {
+    const { accel, buttons } = sample;
+    const now = performance.now();
+    input.lastSampleAt = now;
+    input.source = sample.source === 'demo' ? '演示数据'
+      : sample.source === 'micropython' ? `mPython${sample.board ? ' · ' + sample.board : ''}`
+      : sample.source === 'firmata' ? 'FirmataExpress' : '—';
+
+    // 实测：accel[1]（Y 轴）为左右倾，accel[0]（X 轴）为前后倾，且需取负号
+    if (accel) {
+      input.accel = accel;
+      const dead = 35;   // 死区，抵消静止噪声
+      const ax = Math.abs(accel[0]) < dead ? 0 : accel[0];
+      const ay = Math.abs(accel[1]) < dead ? 0 : accel[1];
+      const fx = $('invX').checked ? -1 : 1;   // 左右
+      const fy = $('invY').checked ? -1 : 1;   // 前后
+      input.tgx = clamp(-ay / 1000, -1, 1) * fx;
+      input.tgz = clamp(-ax / 1000, -1, 1) * fy;
+    }
+
+    // 按键沿检测
+    const a = buttons?.A === true, b = buttons?.B === true;
+    if (a && !input.prevA) pressA();
+    if (b && !input.prevB) pressB();
+    input.prevA = a; input.prevB = b;
+    input.btnA = a; input.btnB = b;
+
+    frames.push(now);
+    while (frames.length && now - frames[0] > 1000) frames.shift();
+
+    updateReadout(sample);
+    window.dispatchEvent(new CustomEvent('handpy-web:sample', { detail: sample }));
+  }
+
+  function updateReadout(sample) {
+    const { accel, buttons } = sample;
+    const n = v => v == null ? '—' : Math.round(v);
+    $('vAcc').textContent = accel ? `${n(accel[0])} / ${n(accel[1])} / ${n(accel[2])}` : '—';
+    const deg = v => v == null ? '—' : (Math.round(Math.asin(clamp(v / 1000, -1, 1)) * 57.2958)) + '°';
+    $('vTilt').textContent = accel ? `${deg(accel[1])} / ${deg(accel[0])}` : '—';
+    $('vBtn').textContent = (buttons?.A == null && buttons?.B == null) ? '—'
+      : `${buttons?.A ? '按下' : '松开'} / ${buttons?.B ? '按下' : '松开'}`;
+    $('vSrc').textContent = input.source;
+    $('vFps').textContent = frames.length ? frames.length + ' 帧/秒' : '—';
+  }
+
+  function resetReadout() {
+    frames.length = 0;
+    for (const id of ['vAcc', 'vTilt', 'vBtn', 'vSrc', 'vFps']) $(id).textContent = '—';
+    $('dot').style.transform = 'translate(0,0)';
+    input.gx = input.gz = input.tgx = input.tgz = 0;
+    input.btnA = input.btnB = input.prevA = input.prevB = false;
+  }
+
+  /* =========================================================
+     2. 迷宫数据与关卡
+     ========================================================= */
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  const LEVELS = [
+    { cols: 7,  rows: 7,  hazards: 0, braid: 0.06 },
+    { cols: 9,  rows: 7,  hazards: 0, braid: 0.10 },
+    { cols: 9,  rows: 9,  hazards: 2, braid: 0.12 },
+    { cols: 11, rows: 9,  hazards: 3, braid: 0.14 },
+    { cols: 13, rows: 11, hazards: 4, braid: 0.16 },
+  ];
+
+  const maze = {
+    cols: 7, rows: 7,
+    v: new Set(), h: new Set(),      // v: 竖墙 "x,z"；h: 横墙 "x,z"
+    start: { x: 0.5, z: 0.5 }, goal: { x: 6.5, z: 6.5 },
+    hazards: [],
+  };
+
+  const hasV = (x, z) => maze.v.has(x + ',' + z);
+  const hasH = (x, z) => maze.h.has(x + ',' + z);
+
+  function buildMaze(cfg, seed) {
+    const rng = mulberry32(seed);
+    const { cols, rows } = cfg;
+    const idx = (x, y) => y * cols + x;
+    const cell = { n: true, e: true, s: true, w: true };
+    const cells = Array.from({ length: cols * rows }, () => ({ ...cell, seen: false }));
+
+    // 递归回溯生成完美迷宫
+    const stack = [0];
+    cells[0].seen = true;
+    while (stack.length) {
+      const cur = stack[stack.length - 1];
+      const cx = cur % cols, cy = (cur / cols) | 0;
+      const nb = [];
+      if (cy > 0 && !cells[idx(cx, cy - 1)].seen) nb.push([0, idx(cx, cy - 1)]);
+      if (cx < cols - 1 && !cells[idx(cx + 1, cy)].seen) nb.push([1, idx(cx + 1, cy)]);
+      if (cy < rows - 1 && !cells[idx(cx, cy + 1)].seen) nb.push([2, idx(cx, cy + 1)]);
+      if (cx > 0 && !cells[idx(cx - 1, cy)].seen) nb.push([3, idx(cx - 1, cy)]);
+      if (!nb.length) { stack.pop(); continue; }
+      const [dir, next] = nb[(rng() * nb.length) | 0];
+      const n = cells[next];
+      if (dir === 0) { cells[cur].n = false; n.s = false; }
+      if (dir === 1) { cells[cur].e = false; n.w = false; }
+      if (dir === 2) { cells[cur].s = false; n.n = false; }
+      if (dir === 3) { cells[cur].w = false; n.e = false; }
+      n.seen = true;
+      stack.push(next);
+    }
+
+    // 打通部分内墙，让球能绕行（纯树状迷宫滚起来太憋）
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const c = cells[idx(x, y)];
+        if (x < cols - 1 && c.e && rng() < cfg.braid) { c.e = false; cells[idx(x + 1, y)].w = false; }
+        if (y < rows - 1 && c.s && rng() < cfg.braid) { c.s = false; cells[idx(x, y + 1)].n = false; }
+      }
+    }
+
+    // 转成墙段集合（含外墙）
+    const v = new Set(), h = new Set();
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const c = cells[idx(x, y)];
+        if (c.w) v.add(x + ',' + y);
+        if (c.e) v.add((x + 1) + ',' + y);
+        if (c.n) h.add(x + ',' + y);
+        if (c.s) h.add(x + ',' + (y + 1));
+      }
+    }
+
+    maze.cols = cols; maze.rows = rows;
+    maze.v = v; maze.h = h;
+    maze.start = { x: 0.5, z: 0.5 };
+    maze.goal = { x: cols - 0.5, z: rows - 0.5 };
+
+    // 陷阱洞：只放在远离起点、且不是终点的格子里
+    maze.hazards = [];
+    const candidates = [];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        if (x + y < 3) continue;
+        if (x === cols - 1 && y === rows - 1) continue;
+        candidates.push({ x: x + 0.5, z: y + 0.5 });
+      }
+    }
+    for (let i = 0; i < cfg.hazards && candidates.length; i++) {
+      const k = (rng() * candidates.length) | 0;
+      maze.hazards.push(candidates.splice(k, 1)[0]);
+    }
+  }
+
+  /* =========================================================
+     3. 物理
+     ========================================================= */
+  // 计分规则（页面右下角「计分」卡片同步展示）
+  const SCORE = { base: 1000, perSecond: 20, perHit: 15, perHazard: 100, perfect: 300 };
+
+  const BALL_R = 0.26;
+  const WALL_T = 0.12;          // 墙厚（格坐标）
+  const GRAV_K = 10.5;          // 倾斜 → 加速度系数
+  const FRICTION = 2.6;         // 线性阻尼
+  const RESTITUTION = 0.38;
+
+  const ball = { x: 0.5, z: 0.5, vx: 0, vz: 0, y: BALL_R, scale: 1 };
+
+  function resetBall() {
+    ball.x = maze.start.x; ball.z = maze.start.z;
+    ball.vx = ball.vz = 0; ball.y = BALL_R; ball.scale = 1;
+  }
+
+  // 撞墙/触边：冲击速度够大才计一次，300ms 冷却，避免贴墙摩擦刷分
+  function bump(speed) {
+    if (speed < 0.7) return;
+    const now = performance.now();
+    if (now - game.lastHitAt < 300) return;
+    game.lastHitAt = now;
+    game.hits++;
+    game.shake = Math.min(1, game.shake + 0.55);
+    game.flash = Math.max(game.flash, 0.38);
+    game.flashColor = '255,176,110';
+  }
+
+  function resolve() {
+    const i = clamp(Math.floor(ball.x), 0, maze.cols - 1);
+    const j = clamp(Math.floor(ball.z), 0, maze.rows - 1);
+    const lo = i + WALL_T / 2 + BALL_R;
+    const hi = i + 1 - WALL_T / 2 - BALL_R;
+    const zlo = j + WALL_T / 2 + BALL_R;
+    const zhi = j + 1 - WALL_T / 2 - BALL_R;
+
+    if (hasV(i, j) && ball.x < lo) { bump(Math.abs(ball.vx)); ball.x = lo; ball.vx = Math.abs(ball.vx) * RESTITUTION; }
+    if (hasV(i + 1, j) && ball.x > hi) { bump(Math.abs(ball.vx)); ball.x = hi; ball.vx = -Math.abs(ball.vx) * RESTITUTION; }
+    if (hasH(i, j) && ball.z < zlo) { bump(Math.abs(ball.vz)); ball.z = zlo; ball.vz = Math.abs(ball.vz) * RESTITUTION; }
+    if (hasH(i, j + 1) && ball.z > zhi) { bump(Math.abs(ball.vz)); ball.z = zhi; ball.vz = -Math.abs(ball.vz) * RESTITUTION; }
+  }
+
+  function physics(dt) {
+    const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
+    const h = dt / steps;
+    for (let s = 0; s < steps; s++) {
+      ball.vx += input.gx * GRAV_K * h;
+      ball.vz += input.gz * GRAV_K * h;
+      const damp = Math.max(0, 1 - FRICTION * h);
+      ball.vx *= damp; ball.vz *= damp;
+      ball.x += ball.vx * h;
+      ball.z += ball.vz * h;
+      resolve();
+    }
+    // 进洞判定
+    const gd = Math.hypot(ball.x - maze.goal.x, ball.z - maze.goal.z);
+    if (gd < 0.21) { startClear(); return; }
+    for (const hz of maze.hazards) {
+      if (Math.hypot(ball.x - hz.x, ball.z - hz.z) < 0.19) { hitHazard(); return; }
+    }
+  }
+
+  /* =========================================================
+     4. 游戏流程
+     ========================================================= */
+  const game = {
+    state: 'ready',      // ready | running | paused | clearing | levelClear | finished
+    level: 0,
+    seed: 20260101,
+    time: 0,
+    clearT: 0,
+    flash: 0,
+    flashColor: '255,120,120',
+    shake: 0,
+    hits: 0,           // 本关撞墙次数
+    hazardCount: 0,    // 本关掉洞次数
+    lastHitAt: 0,
+    levelFinal: 0,     // 本关结算得分
+    totalScore: 0,     // 累计总分
+    newRecord: false,
+    newTotalRecord: false,
+  };
+  /* ---------- 历史最高分 / 可调参数（localStorage） ---------- */
+  const RECORD_KEY = 'handpy-maze-records';
+  const SETTING_KEY = 'handpy-maze-settings';
+
+  function emptyRecords() {
+    return { bestTotal: 0, levels: LEVELS.map(() => ({ score: 0, time: null })) };
+  }
+
+  function loadRecords() {
+    const empty = emptyRecords();
+    try {
+      const raw = JSON.parse(localStorage.getItem(RECORD_KEY) || 'null');
+      if (!raw) return empty;
+      return {
+        bestTotal: Math.max(0, Number(raw.bestTotal) || 0),
+        levels: empty.levels.map((_, i) => ({
+          score: Math.max(0, Number(raw.levels?.[i]?.score) || 0),
+          time: Number.isFinite(raw.levels?.[i]?.time) ? raw.levels[i].time : null,
+        })),
+      };
+    } catch { return empty; }
+  }
+  const saveRecords = () => {
+    try { localStorage.setItem(RECORD_KEY, JSON.stringify(game.records)); } catch {}
+  };
+
+  function loadSettings() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SETTING_KEY) || 'null') || {};
+      const v = Number(raw.hitPenalty);
+      return { hitPenalty: Number.isFinite(v) ? clamp(Math.round(v / 5) * 5, 0, 50) : SCORE.perHit };
+    } catch { return { hitPenalty: SCORE.perHit }; }
+  }
+
+  game.records = loadRecords();
+  game.settings = loadSettings();
+  SCORE.perHit = game.settings.hitPenalty;
+
+  // 公式随参数实时重绘
+  function renderFormula() {
+    $('formula').innerHTML =
+`本关得分 = 基础分 <em>${SCORE.base}</em>
+  − <em>${SCORE.perSecond}</em> × 用时(秒)
+  − <em>${SCORE.perHit}</em> × 撞墙/触边次数
+  − <em>${SCORE.perHazard}</em> × 掉洞次数
+  + <em>${SCORE.perfect}</em> × 零撞墙奖励
+单关最低 0 分，五关累加为总分
+掉洞额外加罚 2 秒（再扣 ${SCORE.perSecond * 2} 分）`;
+    $('vHitPenalty').textContent = SCORE.perHit;
+  }
+
+  function renderRecords() {
+    const rec = game.records;
+    $('recTotal').textContent = rec.bestTotal > 0 ? rec.bestTotal + ' 分' : '—';
+    $('recList').innerHTML = rec.levels.map((r, i) =>
+      `<div class="chip${r.score > 0 ? '' : ' empty'}" title="第 ${i + 1} 关最高分${r.time != null ? '（' + r.time.toFixed(1) + ' 秒）' : ''}">` +
+      `<i>关 ${i + 1}</i><b>${r.score > 0 ? r.score : '—'}</b></div>`).join('');
+  }
+
+  // 本关得分：基础分 − 时间 − 撞墙 − 掉洞（+ 零撞墙奖励，仅在结算时计入）
+  function levelScore(withBonus) {
+    let v = SCORE.base
+      - SCORE.perSecond * game.time
+      - SCORE.perHit * game.hits
+      - SCORE.perHazard * game.hazardCount;
+    if (withBonus && game.hits === 0) v += SCORE.perfect;
+    return Math.max(0, Math.round(v));
+  }
+
+  function loadLevel(i) {
+    game.level = i;
+    buildMaze(LEVELS[Math.min(i, LEVELS.length - 1)], game.seed + i * 977);
+    resetBall();
+    game.time = 0;
+    game.hits = 0;
+    game.hazardCount = 0;
+    game.levelFinal = 0;
+    game.lastHitAt = 0;
+    game.shake = 0;
+    game.state = 'ready';
+    fitCamera();
+    updateHud();
+    showOverlay('按 A 键开始', `第 ${i + 1} 关 · ${maze.cols}×${maze.rows}　倾斜板子让小球滚进青色洞口`);
+    // 演示模式下自动进入下一关，方便完整预览
+    if (demoTimer !== null) {
+      setTimeout(() => { if (game.state === 'ready' && demoTimer !== null) startRun(); }, 800);
+    }
+  }
+
+  function startRun() {
+    game.state = 'running';
+    hideOverlay();
+  }
+
+  function pauseRun() {
+    if (game.state !== 'running') return;
+    game.state = 'paused';
+    showOverlay('已暂停', '按 A 或 B 继续');
+  }
+
+  function startClear() {
+    game.state = 'clearing';
+    game.clearT = 0;
+    game.levelFinal = levelScore(true);
+    game.totalScore += game.levelFinal;
+    // 本关最高分
+    const rec = game.records.levels[game.level];
+    game.newRecord = game.levelFinal > rec.score;
+    if (game.newRecord) {
+      rec.score = game.levelFinal;
+      rec.time = Math.round(game.time * 10) / 10;
+      saveRecords();
+      renderRecords();
+    }
+  }
+
+  function finishClear() {
+    const last = game.level >= LEVELS.length - 1;
+    game.state = last ? 'finished' : 'levelClear';
+    updateHud();
+    // 结算后 HUD 显示含奖励的最终得分，和遮罩一致
+    setText('hScore', game.levelFinal);
+    setText('vLevelScore', game.levelFinal);
+    const bonus = game.hits === 0 ? `　<b style="color:#7dd3fc">零撞墙 +${SCORE.perfect}</b>` : '';
+    if (last) {
+      game.newTotalRecord = game.totalScore > game.records.bestTotal;
+      if (game.newTotalRecord) {
+        game.records.bestTotal = game.totalScore;
+        saveRecords();
+        renderRecords();
+      }
+      showOverlay('全部通关',
+        `五关总分 <b style="color:#f5a623">${game.totalScore}</b>${bonus}` +
+        `${game.newTotalRecord ? '　<b style="color:#7dd3fc">新纪录！</b>' : ''}<br>` +
+        `历史最高 ${game.records.bestTotal} 分　按 A 重新挑战`);
+    } else {
+      showOverlay(`第 ${game.level + 1} 关完成`,
+        `本关得分 <b style="color:#f5a623">${game.levelFinal}</b>${bonus} · 用时 ${game.time.toFixed(1)} 秒` +
+        `${game.newRecord ? ' · 新纪录' : ''}<br>` +
+        `累计 ${game.totalScore} 分　按 A 进入第 ${game.level + 2} 关`);
+    }
+    if (demoTimer !== null) setTimeout(() => { if (demoTimer !== null) pressA(); }, 1300);
+  }
+
+  function hitHazard() {
+    game.flash = 1;
+    game.flashColor = '255,90,110';
+    game.time += 2;          // 掉洞罚 2 秒（同时按秒计分再扣 40 分）
+    game.hazardCount++;
+    game.shake = 1;
+    resetBall();
+    if (game.state === 'running') {
+      showOverlay('掉进陷阱', `回到起点 · 加罚 2 秒 · 扣 ${SCORE.perHazard} 分`, 700);
+    }
+  }
+
+  function pressA() {
+    if (game.state === 'ready') startRun();
+    else if (game.state === 'paused') startRun();
+    else if (game.state === 'levelClear') { loadLevel(game.level + 1); }
+    else if (game.state === 'finished') {
+      game.seed = (Math.random() * 1e9) | 0;
+      game.totalScore = 0;
+      loadLevel(0);
+    }
+  }
+  function pressB() {
+    if (game.state === 'running') pauseRun();
+    else if (game.state === 'paused') startRun();
+  }
+
+  /* ---------- 覆盖层 ---------- */
+  let overlayTimer = null;
+  function showOverlay(title, sub, autoHideMs) {
+    clearTimeout(overlayTimer);
+    $('ovTitle').textContent = title;
+    $('ovSub').innerHTML = sub || '';
+    $('overlay').hidden = false;
+    if (autoHideMs) overlayTimer = setTimeout(() => {
+      if (game.state === 'running') hideOverlay();
+    }, autoHideMs);
+  }
+  function hideOverlay() { clearTimeout(overlayTimer); $('overlay').hidden = true; }
+
+  const hudCache = {};
+  function setText(id, value) {
+    const v = String(value);
+    if (hudCache[id] === v) return;
+    hudCache[id] = v;
+    $(id).textContent = v;
+  }
+
+  function updateHud() {
+    setText('hLevel', game.level + 1);
+    setText('hTime', game.time.toFixed(1));
+    setText('hScore', levelScore(false));
+    setText('hHits', game.hits);
+    setText('vLevelScore', levelScore(false));
+    setText('vTotal', game.totalScore);
+    setText('vPenalty', `${game.hits} / ${game.hazardCount}`);
+    setText('hBest', game.records.bestTotal > 0 ? game.records.bestTotal : '—');
+    $('pillHits').classList.toggle('warn', game.hits > 0);
+  }
+
+  /* =========================================================
+     5. 3D 渲染（自写透视投影，无外部依赖）
+     ========================================================= */
+  const canvas = $('board');
+  const ctx = canvas.getContext('2d');
+  let W = 800, H = 600, SCALE = 1;
+
+  const FOV = 40 * Math.PI / 180;
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = Math.max(320, rect.width); H = Math.max(240, rect.height);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    SCALE = (H / 2) / Math.tan(FOV / 2);
+    fitCamera();
+  }
+  window.addEventListener('resize', resize);
+
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+  const CAM_DIR = [0, 0.70, 0.72];   // 俯角约 44°
+  let camDist = 12;
+  let cam = { eye: [0, 10, 10], f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0] };
+
+  function makeCam(eye, target) {
+    const f = norm(sub(target, eye));
+    const r = norm(cross(f, [0, 1, 0]));
+    return { eye, f, r, u: cross(r, f) };
+  }
+
+  function projectWith(c, p) {
+    const d = sub(p, c.eye);
+    const z = dot(d, c.f);
+    if (z < 0.08) return null;
+    return [W / 2 + dot(d, c.r) / z * SCALE, H / 2 - dot(d, c.u) / z * SCALE, z];
+  }
+  const project = p => projectWith(cam, p);
+
+  // 二分求相机距离，让整个迷宫（含墙高）刚好落在画布里，
+  // 底部多留一些空间给 A / B 按钮。
+  function fitCamera() {
+    const hw = maze.cols / 2, hh = maze.rows / 2;
+    const pts = [];
+    for (const x of [-hw, hw]) for (const z of [-hh, hh]) {
+      pts.push([x, 0, z]);
+      pts.push([x, WALL_H, z]);
+    }
+    const padTop = H * 0.05, padBot = H * 0.15, padSide = W * 0.05;
+    let lo = 1, hi = 60;
+    for (let i = 0; i < 26; i++) {
+      const d = (lo + hi) / 2;
+      const c = makeCam([0, CAM_DIR[1] * d, CAM_DIR[2] * d], [0, -0.15, 0]);
+      let ok = true;
+      for (const p of pts) {
+        const q = projectWith(c, p);
+        if (!q || q[0] < padSide || q[0] > W - padSide || q[1] < padTop || q[1] > H - padBot) { ok = false; break; }
+      }
+      if (ok) hi = d; else lo = d;
+    }
+    camDist = hi;
+  }
+
+  function aimCamera(cx, cz) {
+    // 目标点略微跟随小球，产生视差
+    const target = [cx * 0.05, -0.15, cz * 0.05];
+    cam = makeCam([0, CAM_DIR[1] * camDist, CAM_DIR[2] * camDist], target);
+  }
+
+  const OFFX = () => -maze.cols / 2;
+  const OFFZ = () => -maze.rows / 2;
+
+  // 面着色：法线 · 光照方向
+  const LIGHT = norm([-0.45, 0.86, 0.52]);
+  const shadeCache = new Map();
+  function faceColor(n, border) {
+    const k = Math.round(clamp(dot(n, LIGHT), 0, 1) * 100) / 100;
+    const key = k + '_' + (border ? 1 : 0);
+    let c = shadeCache.get(key);
+    if (!c) {
+      const l = border ? 17 + k * 36 : 16 + k * 40;   // 外墙略暗、略冷
+      c = `hsl(${border ? 208 : 212}, ${border ? 24 : 32}%, ${l.toFixed(1)}%)`;
+      shadeCache.set(key, c);
+    }
+    return c;
+  }
+
+  const BOX_FACES = [
+    { n: [0, 1, 0],  v: [[-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1]] },   // 顶
+    { n: [0, 0, 1],  v: [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]] },   // 前
+    { n: [0, 0, -1], v: [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]] },
+    { n: [1, 0, 0],  v: [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]] },
+    { n: [-1, 0, 0], v: [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]] },
+  ];
+
+  let ballScreen = null;      // 小球屏幕坐标（用于前方墙体淡化）
+  let ballDepth = 0;
+
+  function drawBox(c, h, canFade, border) {
+    const faces = [];
+    let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (const f of BOX_FACES) {
+      const pts = f.v.map(v => [c[0] + v[0] * h[0], c[1] + v[1] * h[1], c[2] + v[2] * h[2]]);
+      const cen = [(pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2, (pts[0][2] + pts[2][2]) / 2];
+      // 背面剔除
+      if (dot(f.n, sub(cen, cam.eye)) >= 0) continue;
+      const proj = pts.map(project);
+      if (proj.some(p => !p)) continue;
+      const depth = dot(sub(cen, cam.eye), cam.f);
+      faces.push({ proj, depth, n: f.n });
+      for (const p of proj) {
+        if (p[0] < minX) minX = p[0];
+        if (p[0] > maxX) maxX = p[0];
+        if (p[1] < minY) minY = p[1];
+        if (p[1] > maxY) maxY = p[1];
+      }
+    }
+    if (!faces.length) return;
+
+    // 挡住小球的近处墙体半透明，避免"球消失在墙后"
+    let fade = false;
+    if (canFade && ballScreen) {
+      const boxDepth = dot(sub(c, cam.eye), cam.f);
+      if (boxDepth < ballDepth - 0.05 &&
+          ballScreen[0] > minX && ballScreen[0] < maxX &&
+          ballScreen[1] > minY && ballScreen[1] < maxY) fade = true;
+    }
+    if (fade) ctx.globalAlpha = 0.34;
+
+    faces.sort((a, b) => b.depth - a.depth);
+    for (const f of faces) {
+      ctx.beginPath();
+      ctx.moveTo(f.proj[0][0], f.proj[0][1]);
+      for (let i = 1; i < f.proj.length; i++) ctx.lineTo(f.proj[i][0], f.proj[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = faceColor(f.n, border);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(8,14,22,.45)';
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+    }
+    if (fade) ctx.globalAlpha = 1;
+  }
+
+  const WALL_H = 0.52;
+  const SLAB = 0.42;
+
+  function collectWalls() {
+    const list = [];
+    const ox = OFFX(), oz = OFFZ();
+    maze.v.forEach(key => {
+      const [x, z] = key.split(',').map(Number);
+      list.push({
+        c: [x + ox, WALL_H / 2, z + 0.5 + oz],
+        h: [WALL_T / 2, WALL_H / 2, 0.5],
+        b: x === 0 || x === maze.cols,
+      });
+    });
+    maze.h.forEach(key => {
+      const [x, z] = key.split(',').map(Number);
+      list.push({
+        c: [x + 0.5 + ox, WALL_H / 2, z + oz],
+        h: [0.5, WALL_H / 2, WALL_T / 2],
+        b: z === 0 || z === maze.rows,
+      });
+    });
+    return list;
+  }
+
+  function floorPath() {
+    const ox = OFFX(), oz = OFFZ();
+    const c0 = project([ox, 0, oz]);
+    const c1 = project([ox + maze.cols, 0, oz]);
+    const c2 = project([ox + maze.cols, 0, oz + maze.rows]);
+    const c3 = project([ox, 0, oz + maze.rows]);
+    if (!c0 || !c1 || !c2 || !c3) return false;
+    ctx.beginPath();
+    ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]);
+    ctx.lineTo(c2[0], c2[1]); ctx.lineTo(c3[0], c3[1]);
+    ctx.closePath();
+    return true;
+  }
+
+  function drawFloor() {
+    const ox = OFFX(), oz = OFFZ();
+
+    // 先画底板立方体（含厚度侧面），再用深色地面盖住它的顶面
+    drawBox([ox + maze.cols / 2, -SLAB / 2, oz + maze.rows / 2],
+            [maze.cols / 2, SLAB / 2, maze.rows / 2]);
+
+    const c0 = project([ox, 0, oz]);
+    const c1 = project([ox + maze.cols, 0, oz]);
+    const c2 = project([ox + maze.cols, 0, oz + maze.rows]);
+    const c3 = project([ox, 0, oz + maze.rows]);
+    if (!c0 || !c1 || !c2 || !c3) return;
+
+    // 底板顶面
+    ctx.beginPath();
+    ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]);
+    ctx.lineTo(c2[0], c2[1]); ctx.lineTo(c3[0], c3[1]);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(c3[0], c3[1], c0[0], c0[1]);
+    g.addColorStop(0, '#101a24');
+    g.addColorStop(0.55, '#0d151d');
+    g.addColorStop(1, '#0a1017');
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // 网格线
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(110,160,210,.16)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= maze.cols; x++) {
+      const a = project([ox + x, 0, oz]), b = project([ox + x, 0, oz + maze.rows]);
+      if (!a || !b) continue;
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+    for (let z = 0; z <= maze.rows; z++) {
+      const a = project([ox, 0, oz + z]), b = project([ox + maze.cols, 0, oz + z]);
+      if (!a || !b) continue;
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+    // 墙体落地阴影：所有墙的底面沿背光方向偏移一点，一次性填充
+    const SHX = 0.10, SHZ = -0.13;
+    ctx.beginPath();
+    const quad = (x0, z0, x1, z1) => {
+      const a = project([ox + x0 + SHX, 0.002, oz + z0 + SHZ]);
+      const b = project([ox + x1 + SHX, 0.002, oz + z0 + SHZ]);
+      const c = project([ox + x1 + SHX, 0.002, oz + z1 + SHZ]);
+      const d = project([ox + x0 + SHX, 0.002, oz + z1 + SHZ]);
+      if (!a || !b || !c || !d) return;
+      ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+      ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]);
+      ctx.closePath();
+    };
+    maze.v.forEach(key => {
+      const [x, z] = key.split(',').map(Number);
+      quad(x - WALL_T / 2, z, x + WALL_T / 2, z + 1);
+    });
+    maze.h.forEach(key => {
+      const [x, z] = key.split(',').map(Number);
+      quad(x, z - WALL_T / 2, x + 1, z + WALL_T / 2);
+    });
+    ctx.fillStyle = 'rgba(0,0,0,.45)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function ringOnFloor(x, z, r, inner, outer, glow) {
+    const ox = OFFX(), oz = OFFZ();
+    const pts = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24 * Math.PI * 2;
+      const p = project([x + ox + Math.cos(t) * r, 0.004, z + oz + Math.sin(t) * r]);
+      if (p) pts.push(p);
+    }
+    if (pts.length < 20) return;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    const cxp = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+    const cyp = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    const g = ctx.createRadialGradient(cxp, cyp, 1, cxp, cyp, Math.max(8, r * SCALE / 6));
+    g.addColorStop(0, inner);
+    g.addColorStop(1, outer);
+    ctx.fillStyle = g;
+    ctx.fill();
+    if (glow) {
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = 14;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  function drawBall() {
+    const ox = OFFX(), oz = OFFZ();
+    const p = project([ball.x + ox, ball.y, ball.z + oz]);
+    if (!p) return;
+    const r = Math.max(3, BALL_R * ball.scale * SCALE / p[2]);
+
+    // 地面投影（紧贴球下方，越近越实）
+    const ps = project([ball.x + ox, 0.005, ball.z + oz]);
+    if (ps) {
+      ctx.save();
+      const rs = r * 1.02;
+      const sg = ctx.createRadialGradient(ps[0], ps[1], rs * 0.1, ps[0], ps[1], rs * 1.25);
+      sg.addColorStop(0, 'rgba(0,0,0,.62)');
+      sg.addColorStop(0.55, 'rgba(0,0,0,.28)');
+      sg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(ps[0], ps[1], rs * 1.25, rs * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 球体：左上前方来的光，暗部压到接近黑，立体感更强
+    const g = ctx.createRadialGradient(p[0] - r * 0.36, p[1] - r * 0.42, r * 0.05,
+                                       p[0] + r * 0.1, p[1] + r * 0.12, r * 1.35);
+    g.addColorStop(0, '#fffdf6');
+    g.addColorStop(0.16, '#ffd89a');
+    g.addColorStop(0.42, '#f9a825');
+    g.addColorStop(0.72, '#c2670a');
+    g.addColorStop(1, '#5b2c04');
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // 顶部高光
+    ctx.beginPath();
+    ctx.ellipse(p[0] - r * 0.34, p[1] - r * 0.44, r * 0.22, r * 0.16, -0.6, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,.95)';
+    ctx.fill();
+
+    // 底部冷色环境反光，让球"坐"在场景里
+    const rg = ctx.createRadialGradient(p[0] + r * 0.25, p[1] + r * 0.55, r * 0.05,
+                                        p[0] + r * 0.2, p[1] + r * 0.5, r * 0.75);
+    rg.addColorStop(0, 'rgba(120,190,255,.42)');
+    rg.addColorStop(1, 'rgba(120,190,255,0)');
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], r * 0.98, 0, Math.PI * 2);
+    ctx.fillStyle = rg;
+    ctx.fill();
+  }
+
+  function render() {
+    // 背景
+    const bg = ctx.createRadialGradient(W * 0.5, H * 0.28, H * 0.1, W * 0.5, H * 0.5, H * 0.95);
+    bg.addColorStop(0, '#182534');
+    bg.addColorStop(1, '#070b11');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 撞墙/掉洞的轻微震屏（只位移场景，不影响背景铺满）
+    ctx.save();
+    if (game.shake > 0.01) {
+      ctx.translate((Math.random() - 0.5) * game.shake * 16, (Math.random() - 0.5) * game.shake * 16);
+    }
+
+    const bw = ball.x + OFFX(), bz = ball.z + OFFZ();
+    aimCamera(bw, bz);
+    ballScreen = project([bw, ball.y, bz]);
+    ballDepth = ballScreen ? ballScreen[2] : 0;
+
+    drawFloor();
+
+    // 洞口 / 陷阱（先铺在地面上）
+    const goalPulse = 0.5 + 0.5 * Math.sin(performance.now() / 320);
+    // 洞口周围的地面光晕（裁剪在底板内，避免溢出到板外）
+    ctx.save();
+    if (floorPath()) {
+      ctx.clip();
+      ringOnFloor(maze.goal.x, maze.goal.z, 1.0, 'rgba(34,211,238,.11)', 'rgba(34,211,238,0)');
+    }
+    ctx.restore();
+    ringOnFloor(maze.goal.x, maze.goal.z, 0.33, 'rgba(4,10,14,.96)', 'rgba(20,80,90,.35)',
+      `rgba(34,211,238,${0.55 + goalPulse * 0.45})`);
+    for (const hz of maze.hazards) {
+      ringOnFloor(hz.x, hz.z, 0.26, 'rgba(10,4,6,.96)', 'rgba(90,20,30,.35)',
+        'rgba(244,63,94,.55)');
+    }
+
+    // 起点标记
+    ringOnFloor(maze.start.x, maze.start.z, 0.30, 'rgba(30,60,80,.35)', 'rgba(30,60,80,0)',
+      'rgba(125,211,252,.22)');
+
+    // 墙体 + 球，按深度排序
+    const walls = collectWalls();
+    const items = walls.map(w => ({
+      depth: dot(sub(w.c, cam.eye), cam.f),
+      draw: () => drawBox(w.c, w.h, true, w.b),
+    }));
+    items.push({ depth: ballDepth, draw: drawBall });
+    items.sort((a, b) => b.depth - a.depth);
+    for (const it of items) it.draw();
+
+    // 碰撞/掉洞闪光
+    if (game.flash > 0) {
+      ctx.fillStyle = `rgba(${game.flashColor},${game.flash * 0.28})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
+
+    // 暗角
+    const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 0.95);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,.55)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  /* =========================================================
+     6. 主循环
+     ========================================================= */
+  let last = performance.now();
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    // 输入平滑 + 断线归零
+    const stale = now - input.lastSampleAt > 1500;
+    const tgx = stale ? 0 : input.tgx;
+    const tgz = stale ? 0 : input.tgz;
+    const k = 1 - Math.exp(-dt * 9);
+    input.gx = lerp(input.gx, tgx, k);
+    input.gz = lerp(input.gz, tgz, k);
+    if (stale && game.state === 'running') {
+      game.state = 'paused';
+      showOverlay('数据中断', '1.5 秒没有收到读数，已自动暂停。检查连接后按 A 继续。');
+    }
+
+    // 倾斜指示点
+    $('dot').style.transform = `translate(${(input.gx * 30).toFixed(1)}px,${(input.gz * 26).toFixed(1)}px)`;
+
+    if (game.state === 'running') {
+      game.time += dt;
+      physics(dt);
+      updateHud();
+    } else if (game.state === 'clearing') {
+      game.clearT += dt;
+      ball.scale = Math.max(0, 1 - game.clearT / 0.45);
+      ball.y = BALL_R * (1 - Math.min(1, game.clearT / 0.45) * 0.6);
+      if (game.clearT > 0.5) { ball.scale = 1; ball.y = BALL_R; finishClear(); }
+    }
+    game.flash = Math.max(0, game.flash - dt * 2.4);
+    game.shake = Math.max(0, game.shake - dt * 4);
+
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  /* =========================================================
+     7. 串口连接（模板生命周期）
+     ========================================================= */
+  const connectButton = $('btnConnect');
+  const disconnectButton = $('btnDisconnect');
+  const demoButton = $('btnDemo');
+  const firmwareHint = $('firmwareHint');
+  const serialAvailable = 'serial' in navigator;
+  let connection = null;
+  let demoTimer = null;
+
+  async function disconnect(session, status = '已断开') {
+    if (!session || session.closing) return;
+    session.closing = true;
+    disconnectButton.disabled = true;
+    if (session.reader) {
+      try { await session.reader.cancel(); } catch {}
+      try { await session.readTask; } catch {}
+    }
+    if (session.writer) {
+      try { await session.sensorLink?.leaveRaw(); } catch {}
+      session.writer.releaseLock();
+      session.writer = null;
+    }
+    try { await session.port.close(); } catch (error) {
+      if (error.name !== 'InvalidStateError') log('关闭串口失败：' + error.message, 'warn');
+    } finally {
+      connection = null;
+      resetReadout();
+      setStatus(status);
+      connectButton.disabled = false;
+      disconnectButton.hidden = true;
+      $('protocol').disabled = demoButton.disabled = false;
+      if (game.state === 'running') { game.state = 'paused'; showOverlay('连接已断开', '重新连接后按 A 继续'); }
+    }
+  }
+
+  async function readPort(session) {
+    const reader = session.reader;
+    try {
+      while (!session.closing) {
+        const { value, done } = await reader.read();
+        if (done || session.closing) break;
+        if (value?.length) session.sensorLink.receive(value);
+      }
+    } finally {
+      reader.releaseLock();
+      session.reader = null;
+    }
+  }
+
+  async function connect() {
+    if (!serialAvailable || !window.HandpyWeb || connection || connectButton.disabled) return;
+    if (demoTimer !== null) demo();
+    firmwareHint.hidden = true;
+    const mode = $('protocol').value;
+    connectButton.disabled = demoButton.disabled = $('protocol').disabled = true;
+    setStatus('请选择掌控板串口');
+    let phase = '选择串口';
+    let session;
+    try {
+      const port = await navigator.serial.requestPort();
+      const { usbVendorId, usbProductId } = port.getInfo();
+      const nativeUsb = usbVendorId === 0x303A && usbProductId === 0x1001;
+      phase = '打开串口';
+      setStatus('正在打开串口…');
+      await port.open({ baudRate: 115200 });
+      session = { port, closing: false, receivedSample: false };
+      connection = session;
+      disconnectButton.disabled = false;
+      disconnectButton.hidden = false;
+      resetReadout();
+      setStatus('串口已打开，等待传感器数据…');
+      const usbId = v => v?.toString(16).toUpperCase().padStart(4, '0') ?? '未知';
+      log(`串口已打开（115200，USB ${usbId(usbVendorId)}:${usbId(usbProductId)}）`);
+
+      if (!nativeUsb) {
+        try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch {}
+      }
+      if (session.closing) return;
+      phase = '传感器连接';
+      session.writer = port.writable.getWriter();
+      session.sensorLink = HandpyWeb.createSensorLink({
+        writer: session.writer, nativeUsb, mode, closing: () => session.closing,
+        onProgress: setStatus,
+        onProtocol(name) {
+          setStatus(`实时数据 · ${name}`);
+          log(`已识别 ${name}，正在读取板载传感器`, 'ok');
+        },
+        onSample(sample) {
+          session.receivedSample = true;
+          handleSample(sample);
+        },
+      });
+      session.reader = port.readable.getReader();
+      session.readTask = readPort(session);
+      session.readTask.then(() => {
+        if (!session.closing) {
+          log('串口读取已停止，可重新连接。', 'warn');
+          void disconnect(session, '串口读取已停止');
+        }
+      }, error => {
+        if (!session.closing) {
+          log('读取中断：' + error.message, 'warn');
+          void disconnect(session, '串口读取中断');
+        }
+      });
+      await session.sensorLink.run();
+    } catch (error) {
+      if (session?.closing) return;
+      if (phase === '选择串口' && error.name === 'NotFoundError') {
+        setStatus('未选择串口');
+        log('未选择串口。如果列表为空，请确认系统里能看到掌控板的 COM 端口。', 'warn');
+        return;
+      }
+      if (session && !session.receivedSample) {
+        log(`${phase}失败：${error.message}`, 'warn');
+        await disconnect(session, '已检测到掌控板，暂无传感器数据');
+        firmwareHint.hidden = false;
+        return;
+      }
+      const advice = session ? '请检查 USB 连接后重试。' : '请关闭占用串口的程序，然后重新连接。';
+      log(`${phase}失败：${error.message}。${advice}`, 'err');
+      if (session) await disconnect(session, `${phase}失败`);
+      else setStatus(`${phase}失败`);
+    } finally {
+      if (!session) connectButton.disabled = demoButton.disabled = $('protocol').disabled = false;
+    }
+  }
+
+  /* ---------- 演示数据：自动巡航 ---------- */
+  // 用 BFS 求小球所在格到终点的完整路径，再沿路径前瞻取点转向。
+  // 演示数据仍然走真实的 handleSample 通道，和真机是同一条链路。
+  function pathToGoal() {
+    const cols = maze.cols, rows = maze.rows;
+    const si = clamp(Math.floor(ball.x), 0, cols - 1);
+    const sj = clamp(Math.floor(ball.z), 0, rows - 1);
+    const startIdx = sj * cols + si, goalIdx = (rows - 1) * cols + (cols - 1);
+    const prev = new Int32Array(cols * rows).fill(-1);
+    const queue = [startIdx];
+    prev[startIdx] = startIdx;
+    for (let head = 0; head < queue.length; head++) {
+      const cur = queue[head];
+      if (cur === goalIdx) break;
+      const ci = cur % cols, cj = (cur / cols) | 0;
+      if (ci > 0 && !hasV(ci, cj) && prev[cur - 1] === -1) { prev[cur - 1] = cur; queue.push(cur - 1); }
+      if (ci < cols - 1 && !hasV(ci + 1, cj) && prev[cur + 1] === -1) { prev[cur + 1] = cur; queue.push(cur + 1); }
+      if (cj > 0 && !hasH(ci, cj) && prev[cur - cols] === -1) { prev[cur - cols] = cur; queue.push(cur - cols); }
+      if (cj < rows - 1 && !hasH(ci, cj + 1) && prev[cur + cols] === -1) { prev[cur + cols] = cur; queue.push(cur + cols); }
+    }
+    if (prev[goalIdx] === -1) return [{ x: maze.goal.x, z: maze.goal.z }];
+    const path = [];
+    for (let cur = goalIdx; ; cur = prev[cur]) {
+      path.push({ x: (cur % cols) + 0.5, z: ((cur / cols) | 0) + 0.5 });
+      if (cur === startIdx) break;
+    }
+    return path.reverse();
+  }
+
+  function autopilotTilt() {
+    const path = pathToGoal();
+    // 找到离小球最近的路点，再往前看一格作为目标
+    let nearest = 0, bestD = Infinity;
+    for (let i = 0; i < path.length; i++) {
+      const d = Math.hypot(path[i].x - ball.x, path[i].z - ball.z);
+      if (d < bestD) { bestD = d; nearest = i; }
+    }
+    const wp = path[Math.min(path.length - 1, nearest + 1)];
+    const dx = wp.x - ball.x, dz = wp.z - ball.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const gain = Math.min(0.62, 0.18 + d * 1.9);
+    return {
+      tx: dx / d * gain - ball.vx * 0.07,
+      tz: dz / d * gain - ball.vz * 0.07,
+    };
+  }
+
+  function demo() {
+    firmwareHint.hidden = true;
+    if (demoTimer !== null) {
+      clearInterval(demoTimer); demoTimer = null;
+      demoButton.textContent = '演示数据';
+      resetReadout();
+      setStatus('未连接');
+      return;
+    }
+    setStatus('演示数据');
+    log('演示模式：虚拟倾斜 + 自动巡航，可完整体验关卡流程');
+    demoButton.textContent = '停止演示';
+    let t = 0;
+    demoTimer = setInterval(() => {
+      t += 0.1;
+      let tx = 0, tz = 0;
+      if (game.state === 'running') ({ tx, tz } = autopilotTilt());
+      const fx = $('invX').checked ? -1 : 1;
+      const fy = $('invY').checked ? -1 : 1;
+      const ax = clamp(-tz * 1000 * fy, -950, 950);
+      const ay = clamp(-tx * 1000 * fx, -950, 950);
+      const az = -Math.sqrt(Math.max(1e4, 1e6 - ax * ax - ay * ay));
+      handleSample({
+        light: 320, lightUnit: 'lx', sound: 60,
+        accel: [Math.round(ax), Math.round(ay), Math.round(az)],
+        gyro: [0, 0, 0], mag: [240, -130, 380], heading: 28,
+        buttons: { A: false, B: false },
+        touch: Object.fromEntries(TOUCH_KEYS.map(k => [k, { raw: 30000, pressed: false }])),
+        ticksMs: Math.round(t * 1000), source: 'demo',
+      });
+    }, 100);
+    if (game.state === 'ready') setTimeout(() => { if (demoTimer !== null) startRun(); }, 600);
+  }
+
+  /* ---------- 全屏 ---------- */
+  const stageEl = document.querySelector('.stage');
+  const btnFull = $('btnFull');
+
+  function toggleFull() {
+    if (!document.fullscreenElement) {
+      const req = stageEl.requestFullscreen?.({ navigationUI: 'hide' });
+      if (req?.catch) req.catch(err => log('进入全屏失败：' + err.message, 'warn'));
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
+
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    btnFull.textContent = on ? '⤡ 退出全屏' : '⛶ 全屏';
+    btnFull.title = on ? '退出全屏（F 或 Esc）' : '全屏（F）';
+    // 全屏后画布尺寸变了，等一帧再重新取景
+    requestAnimationFrame(() => { resize(); });
+    setTimeout(resize, 120);
+  });
+
+  /* ---------- 事件绑定 ---------- */
+  btnFull.addEventListener('click', toggleFull);
+  connectButton.addEventListener('click', connect);
+  disconnectButton.addEventListener('click', () => void disconnect(connection));
+  demoButton.addEventListener('click', demo);
+  $('btnA').addEventListener('click', pressA);
+  $('btnB').addEventListener('click', pressB);
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); pressA(); }
+    else if (e.code === 'KeyP') { e.preventDefault(); pressB(); }
+    else if (e.code === 'KeyF') { e.preventDefault(); toggleFull(); }
+  });
+  for (const id of ['invX', 'invY']) {
+    const el = $(id);
+    el.checked = localStorage.getItem('handpy-maze-' + id) === '1';
+    el.addEventListener('change', () => {
+      localStorage.setItem('handpy-maze-' + id, el.checked ? '1' : '0');
+      log(`${id === 'invX' ? '左右' : '前后'}方向${el.checked ? '已反向' : '恢复默认'}`);
+    });
+  }
+  const slider = $('hitPenalty');
+  slider.value = String(SCORE.perHit);
+  slider.addEventListener('input', () => {
+    SCORE.perHit = clamp(Number(slider.value) || 0, 0, 50);
+    game.settings.hitPenalty = SCORE.perHit;
+    try { localStorage.setItem(SETTING_KEY, JSON.stringify(game.settings)); } catch {}
+    renderFormula();
+    updateHud();
+  });
+
+  $('btnClearRec').addEventListener('click', () => {
+    game.records = emptyRecords();
+    saveRecords();
+    renderRecords();
+    updateHud();
+    log('历史最高分已清空', 'warn');
+  });
+
+  window.addEventListener('pagehide', () => { if (connection) void disconnect(connection); });
+  if (!serialAvailable) {
+    connectButton.disabled = true;
+    log('此浏览器不支持 Web Serial，请用桌面 Chrome / Edge，或点「演示数据」体验。', 'warn');
+  }
+  if (!window.HandpyWeb) {
+    connectButton.disabled = true;
+    log('采样脚本未加载。请将 board-serial.js 放在本文件同一目录。', 'err');
+  }
+
+  /* ---------- 启动 ---------- */
+  window.HandpyMaze = { ball, maze, game, input, pathToGoal, autopilotTilt };   // 调试用：控制台可查看小球与关卡状态
+  resize();
+  renderFormula();
+  renderRecords();
+  loadLevel(0);
+  requestAnimationFrame(t => { last = t; loop(t); });
+  if (location.search.includes('demo=1')) setTimeout(demo, 200);
+  else log('就绪：连接掌控板，或点「演示数据」预览');
+})();
+</script>
+</body>
+</html>

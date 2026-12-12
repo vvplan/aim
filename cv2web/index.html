@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>计算机视觉和交互网页 · AIM 作品展</title>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div class="aurora a1"></div><div class="aurora a2"></div>
+
+<div class="page">
+  <header class="topbar">
+    <a class="back" href="../index.html">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12H5M11 6l-6 6 6 6"/></svg>
+      首页
+    </a>
+    <h1>计算机视觉和交互网页<small>COMPUTER VISION × INTERACTIVE WEB</small></h1>
+    <span class="count-badge">5 件作品</span>
+    <span class="spacer"></span>
+    <button class="shuffle-btn" id="shuffle">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+      变换布局
+    </button>
+  </header>
+
+  <p class="gallery-hint"><b>悬停</b>放大卡片 · <b>点击</b>进入作品 · <span class="desktop-only">布局每 8 秒自动变换 · </span>识别全部在浏览器本地运行，不上传画面；请允许摄像头权限</p>
+  <main id="stage"></main>
+</div>
+
+<script>
+window.GALLERY = {
+  accent: '#69b7ff',
+  works: [
+    { title: '手势烟花', en: 'Gesture Fireworks', href: 'gesture-fireworks/gesture-fireworks.html', thumb: 'gesture-fireworks/preview.png',
+      kind: '手势识别', emoji: '🎆', accent: '#ff9a62', tags: ['MediaPipe Hands', '握拳蓄力张开引爆', '双手同放'] },
+    { title: '跳一跳浇花', en: 'Jump & Water Garden', href: 'jump-water-garden/jump-water-garden.html', thumb: 'jump-water-garden/preview.png',
+      kind: '姿态识别', emoji: '🌷', accent: '#7be495', tags: ['MediaPipe Pose', '跳跃浇水', '暴雨模式'] },
+    { title: '微笑花园', en: 'Smile Garden', href: 'smile-garden/index.html', thumb: 'smile-garden/preview.png',
+      kind: '表情识别', emoji: '🌸', accent: '#ff8fb1', tags: ['face-api.js', '微笑开花', '性别花语'] },
+    { title: '情绪天气', en: 'Emotion Weather', href: 'emotion-weather/index.html', thumb: 'emotion-weather/preview.png',
+      kind: '表情识别', emoji: '🌤', accent: '#7ec8ff', tags: ['FaceMesh 468 点', '表情切换天气', '五种粒子场景'] },
+    { title: '镜子里的另一个你', en: 'Mirror of Another You', href: 'mirror-of-you/index.html', thumb: 'mirror-of-you/preview.png',
+      kind: '面部识别', emoji: '🪞', accent: '#22d3ee', tags: ['Tasks Vision 478 点', '四种艺术风格', '星云模式'] }
+  ]
+};
+</script>
+<script src="../assets/fx.js"></script>
+<script src="../assets/gallery.js"></script>
+</body>
+</html>

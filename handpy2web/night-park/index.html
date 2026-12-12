@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>夜晚的公园</title>
+<style>
+  :root{
+    --ink:#e8eefc; --dim:#8f9cb8; --line:rgba(150,180,255,.18);
+    --glass:rgba(12,18,34,.62); --accent:#ffd479; --accent2:#7fd6c1;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; overflow:hidden; background:#03060f; color:var(--ink);
+    font:14px/1.55 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased; user-select:none;
+  }
+  #stage{position:fixed; inset:0;}
+  #scene{display:block; width:100%; height:100%;}
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{
+    position:fixed; inset:0 0 auto 0; z-index:10; padding:18px 22px;
+    display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap;
+    pointer-events:none;
+    background:linear-gradient(180deg, rgba(3,6,15,.72), rgba(3,6,15,0));
+  }
+  .brand{min-width:220px; pointer-events:auto;}
+  .brand h1{margin:0; font-size:22px; letter-spacing:.14em; font-weight:600;
+    text-shadow:0 0 24px rgba(150,190,255,.45);}
+  .brand p{margin:6px 0 0; font-size:12.5px; color:var(--dim); max-width:430px; line-height:1.6;}
+  .controls{margin-left:auto; display:flex; gap:8px; align-items:center; flex-wrap:wrap; pointer-events:auto;}
+  .status{
+    font-size:12px; color:var(--dim); padding:6px 12px; border-radius:999px;
+    border:1px solid var(--line); background:rgba(8,14,28,.6); white-space:nowrap;
+    max-width:46vw; overflow:hidden; text-overflow:ellipsis;
+  }
+  .status::before{content:''; display:inline-block; width:6px; height:6px; border-radius:50%;
+    background:currentColor; opacity:.55; margin-right:7px; vertical-align:1px;}
+  .status.live{color:#9ff0d0; border-color:rgba(120,230,190,.45); box-shadow:0 0 18px rgba(90,220,180,.18);}
+  .status.err{color:#ffb0a4; border-color:rgba(255,140,120,.4);}
+  button, select{
+    font:inherit; font-size:12.5px; color:var(--ink); padding:7px 14px; border-radius:10px;
+    border:1px solid var(--line); background:rgba(16,24,44,.72); cursor:pointer;
+    backdrop-filter:blur(10px); transition:transform .12s ease, background .2s, border-color .2s;
+  }
+  button:hover:not(:disabled){background:rgba(32,46,80,.85); border-color:rgba(160,190,255,.4);}
+  button:active:not(:disabled){transform:translateY(1px);}
+  button.primary{background:linear-gradient(160deg,#2b3f6e,#1b2748); border-color:rgba(150,190,255,.42);}
+  button.ghost{background:transparent;}
+  button:disabled{opacity:.42; cursor:not-allowed;}
+  select{padding-right:8px;}
+
+  /* ---------- 面板 ---------- */
+  .panel{
+    position:fixed; z-index:9; padding:14px 16px; border-radius:16px;
+    background:var(--glass); border:1px solid var(--line);
+    backdrop-filter:blur(14px); box-shadow:0 14px 40px rgba(0,0,0,.42);
+  }
+  .panel.readout{left:22px; bottom:22px; width:246px;}
+  .row{display:flex; align-items:baseline; justify-content:space-between; gap:10px;}
+  .lbl{font-size:12px; color:var(--dim); letter-spacing:.08em;}
+  .val{font-size:15px; font-variant-numeric:tabular-nums; color:#fff;}
+  .meter{position:relative; height:5px; border-radius:99px; background:rgba(255,255,255,.1);
+    margin:7px 0 13px; overflow:hidden;}
+  .meter i{position:absolute; inset:0 auto 0 0; width:0%; border-radius:99px;
+    background:linear-gradient(90deg,#4a7fd6,#8fd7ff); transition:width .12s linear;}
+  .meter.sound i{background:linear-gradient(90deg,#8a6bd6,#ffb35c);}
+  .meter b{position:absolute; top:-2px; width:2px; height:9px; border-radius:2px;
+    background:rgba(255,255,255,.65); transition:left .15s;}
+  #vScene{margin:2px 0 0; font-size:12.5px; color:var(--accent); letter-spacing:.05em;}
+  #vCount{margin:2px 0 0; font-size:11.5px; color:var(--dim);}
+
+  .panel.settings{right:22px; bottom:22px; width:232px;}
+  .settings label{display:flex; justify-content:space-between; font-size:12px; color:var(--dim);}
+  .settings output{color:#fff; font-variant-numeric:tabular-nums;}
+  input[type=range]{
+    -webkit-appearance:none; appearance:none; width:100%; height:4px; border-radius:99px;
+    background:rgba(255,255,255,.14); margin:8px 0 14px; outline:none; cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:14px; height:14px; border-radius:50%;
+    background:var(--accent); border:2px solid #1a2237; box-shadow:0 0 10px rgba(255,212,121,.5);
+  }
+  .settings .hint{margin:0; font-size:11.5px; color:rgba(160,175,205,.72); line-height:1.6;}
+
+  #firmwareHint{
+    position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:11;
+    max-width:520px; padding:12px 16px; border-radius:12px; font-size:12.5px; line-height:1.65;
+    background:rgba(46,34,12,.9); border:1px solid rgba(232,206,158,.45); color:#f4dfb6;
+    backdrop-filter:blur(12px);
+  }
+  #firmwareHint a{color:#ffd479; font-weight:600;}
+
+  #log{
+    position:fixed; left:22px; bottom:232px; z-index:11; width:246px; max-height:190px;
+    overflow-y:auto; padding:10px 12px; border-radius:12px; display:none;
+    background:rgba(6,10,20,.86); border:1px solid var(--line);
+    font:11.5px/1.7 ui-monospace,Menlo,monospace; color:#a9b8d4;
+  }
+  #log.show{display:block;}
+  #log .ok{color:#7fe0b0;} #log .warn{color:#ffcc7a;} #log .err{color:#ff9a8f;}
+
+  @media (max-width:860px){
+    .brand p{display:none;}
+    .panel.readout{left:12px; bottom:12px; width:calc(100% - 24px);}
+    .panel.settings{display:none;}
+    .topbar{padding:12px 14px;}
+    #log{display:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<div id="stage"><canvas id="scene"></canvas></div>
+
+<header class="topbar">
+  <div class="brand">
+    <h1>夜晚的公园</h1>
+    <p>光线一暗，小动物们就悄悄出来玩耍；灯一亮，各自躲回树丛；要是有很响的声音，它们会被吓得跑远。</p>
+  </div>
+  <div class="controls">
+    <span id="status" class="status" role="status">未连接</span>
+    <select id="protocol" title="连接模式">
+      <option value="auto">自动识别</option>
+      <option value="micropython">mPython 官方固件</option>
+      <option value="firmata">FirmataExpress</option>
+    </select>
+    <button id="btnConnect" class="primary">连接掌控板</button>
+    <button id="btnDisconnect" hidden>断开</button>
+    <button id="btnDemo">演示数据</button>
+    <button id="btnLog" class="ghost" title="查看串口日志">日志</button>
+  </div>
+</header>
+
+<section class="panel readout">
+  <div class="row"><span class="lbl">光线</span><span class="val" id="vLight">—</span></div>
+  <div class="meter"><i id="barLight"></i><b id="markLight"></b></div>
+  <div class="row"><span class="lbl">声音</span><span class="val" id="vSound">—</span></div>
+  <div class="meter sound"><i id="barSound"></i><b id="markSound"></b></div>
+  <p id="vScene">夜色正浓</p>
+  <p id="vCount">动物们正在广场上散步</p>
+</section>
+
+<section class="panel settings">
+  <label for="thLight">光线阈值 <output id="oLight">30%</output></label>
+  <input type="range" id="thLight" min="5" max="90" step="1" value="30">
+  <label for="thSound">声音阈值 <output id="oSound">45%</output></label>
+  <input type="range" id="thSound" min="10" max="95" step="1" value="45">
+  <p class="hint">光线高于阈值算“灯亮了”，声音高于阈值算“很响”。点击画面可以拍一下手（测试用）。</p>
+</section>
+
+<div id="log" role="log" aria-live="polite"></div>
+
+<p id="firmwareHint" role="status" hidden>
+  已检测到掌控板，但收不到可用的传感器数据，常见原因是固件不兼容。
+  请到 <a href="https://online.mpython.cn/" target="_blank" rel="noopener noreferrer">mPython 在线平台</a>
+  选择对应板型更新固件，然后回到本页重新连接。
+</p>
+
+<script src="board-serial.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = t => t * t * (3 - 2 * t);
+
+  /* ================= 画布与世界坐标 ================= */
+  const W = 1000, H = 620;
+  const canvas = $('scene');
+  const ctx = canvas.getContext('2d');
+  const stage = $('stage');
+  const view = { w: 0, h: 0, dpr: 1, scale: 1, ox: 0, oy: 0 };
+
+  function resize() {
+    const rect = stage.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    view.w = rect.width; view.h = rect.height; view.dpr = dpr;
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    view.scale = Math.max(rect.width / W, rect.height / H);
+    view.ox = (rect.width - W * view.scale) / 2;
+    view.oy = (rect.height - H * view.scale) / 2;
+  }
+  window.addEventListener('resize', resize);
+
+  /* ================= 场景常量 ================= */
+  const HORIZON = 306;
+  const PLAZA = { x: 500, y: 486, rx: 404, ry: 124 };
+  const WANDER = { x: 500, y: 496, rx: 336, ry: 84 };
+  const HIDE = [
+    { x: 108, y: 402 },
+    { x: 894, y: 410 },
+    { x: 632, y: 358 },
+    { x: 318, y: 352 }
+  ];
+  const LAMPS = [{ x: 246, y: 452 }, { x: 768, y: 462 }];
+  const FLEE_POINTS = [
+    { x: 162, y: 528 }, { x: 372, y: 550 }, { x: 628, y: 552 }, { x: 838, y: 530 }
+  ];
+
+  // 固定随机，保证每次打开场景一致
+  let seed = 20261210;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+
+  const STARS = Array.from({ length: 110 }, () => ({
+    x: rnd() * W, y: rnd() * (HORIZON - 20), r: 0.6 + rnd() * 1.5,
+    p: rnd() * Math.PI * 2, s: 0.6 + rnd() * 1.6
+  }));
+  const TREELINE = Array.from({ length: 34 }, (_, i) => ({
+    x: -20 + i * 31 + rnd() * 12, h: 46 + rnd() * 54, w: 26 + rnd() * 22
+  }));
+  const TUFTS = Array.from({ length: 90 }, () => ({
+    x: rnd() * W, y: HORIZON + 10 + rnd() * 250, h: 4 + rnd() * 9
+  }));
+
+  const cache = new Map();
+  const hex = h => {
+    if (cache.has(h)) return cache.get(h);
+    const n = parseInt(h.slice(1), 16);
+    const v = [n >> 16 & 255, n >> 8 & 255, n & 255];
+    cache.set(h, v);
+    return v;
+  };
+  const mix = (a, b, t) => {
+    const A = hex(a), B = hex(b);
+    return `rgb(${Math.round(lerp(A[0], B[0], t))},${Math.round(lerp(A[1], B[1], t))},${Math.round(lerp(A[2], B[2], t))})`;
+  };
+
+  const ell = (x, y, rx, ry, color, rot = 0) => {
+    ctx.beginPath();
+    ctx.ellipse(x, y, Math.abs(rx), Math.abs(ry), rot, 0, Math.PI * 2);
+    ctx.fillStyle = color; ctx.fill();
+  };
+  const circ = (x, y, r, color) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); };
+  const tri = (x1, y1, x2, y2, x3, y3, color) => {
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3);
+    ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+  };
+
+  /* ================= 环境数据 ================= */
+  const env = {
+    connected: false, source: 'none', board: '',
+    light: null, lightUnit: null, sound: null,
+    lastSampleAt: 0, hasData: false,
+    lightNorm: 0, soundNorm: 0, bright: 0, night: 1,
+    lastLoudAt: -1e9, manualLoudUntil: 0, loud: false, mode: 'night',
+    shake: 0
+  };
+  const th = { light: 0.30, sound: 0.45 };
+
+  const lightNormOf = (v, unit) => (v == null ? 0 : clamp(v / (unit === 'lx' ? 800 : 4095), 0, 1));
+
+  /* ================= 动物 ================= */
+  const SPECIES = [
+    { kind: 'rabbit', color: '#efe6da', accent: '#e6a9b4', s: 1.06, speed: 26 },
+    { kind: 'cat', color: '#e3a862', accent: '#f7d6ab', s: 0.96, speed: 33 },
+    { kind: 'hedgehog', color: '#8a6a51', accent: '#c9a988', s: 0.92, speed: 23 },
+    { kind: 'fox', color: '#dc7448', accent: '#f8e3d2', s: 1.0, speed: 31 }
+  ];
+
+  function plazaPoint() {
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random());
+    return { x: WANDER.x + Math.cos(a) * WANDER.rx * r, y: WANDER.y + Math.sin(a) * WANDER.ry * r };
+  }
+
+  const START = [{ x: 296, y: 520 }, { x: 606, y: 548 }, { x: 764, y: 466 }, { x: 424, y: 470 }];
+
+  const animals = SPECIES.map((sp, i) => {
+    const p = START[i % START.length];
+    return {
+      ...sp, id: i, hideIdx: i % HIDE.length,
+      x: p.x, y: p.y, tx: p.x, ty: p.y, dir: 1,
+      state: 'wander', alpha: 1, phase: Math.random() * 6,
+      wait: Math.random() * 1.4, moving: false
+    };
+  });
+
+  const fireflies = Array.from({ length: 12 }, () => ({
+    x: 100 + rnd() * 800, y: 340 + rnd() * 240,
+    p: rnd() * 6.28, r: 0.9 + rnd() * 0.9, sp: 0.25 + rnd() * 0.4
+  }));
+
+  function pickWander(a) {
+    const p = plazaPoint();
+    a.tx = p.x; a.ty = p.y;
+    a.wait = 0;
+  }
+  function fleeTarget(a) {
+    // 每只动物一个固定的远处落脚点；如果这个点离它太近，就换去对角，保证一定跑动、且互不重叠
+    let idx = a.id;
+    if (Math.hypot(FLEE_POINTS[idx].x - a.x, FLEE_POINTS[idx].y - a.y) < 240) idx = (idx + 2) % 4;
+    a.tx = FLEE_POINTS[idx].x;
+    a.ty = FLEE_POINTS[idx].y;
+  }
+
+  function updateAnimals(dt, now) {
+    const mode = env.mode;
+
+    for (const a of animals) {
+      if (mode === 'light') {
+        if (a.state === 'wander' || a.state === 'flee') {
+          a.state = 'hiding';
+          const h = HIDE[a.hideIdx];
+          a.tx = h.x + (a.x < h.x ? -6 : 6);
+          a.ty = h.y + 2;
+          a.wait = 0;
+        }
+      } else if (mode === 'scare') {
+        if (a.state === 'wander') { a.state = 'flee'; fleeTarget(a); }
+        else if (a.state === 'flee' && now - a.lastFlee > 700) { a.lastFlee = now; fleeTarget(a); }
+      } else {
+        if (a.state === 'hidden') {
+          const h = HIDE[a.hideIdx];
+          a.state = 'wander';
+          a.x = h.x + (Math.random() - 0.5) * 26;
+          a.y = h.y + 2;
+          pickWander(a);
+        } else if (a.state === 'hiding' || a.state === 'flee') {
+          a.state = 'wander';
+          pickWander(a);
+        }
+      }
+
+      const target = a.state === 'hidden' ? 0.25 : 1;
+      a.alpha += (target - a.alpha) * Math.min(1, dt * 5);
+
+      if (a.state === 'hidden') { a.moving = false; continue; }
+
+      let speed = a.speed;
+      if (a.state === 'hiding') speed = 118;
+      else if (a.state === 'flee') speed = 195;
+
+      if (a.state === 'wander' && a.wait > 0) { a.wait -= dt; speed = 0; }
+
+      const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
+      if (d > 2 && speed > 0) {
+        const step = Math.min(d, speed * dt);
+        a.x += dx / d * step;
+        a.y += dy / d * step;
+        a.moving = true;
+        if (Math.abs(dx) > 2) a.dir = dx > 0 ? 1 : -1;
+      } else {
+        a.moving = false;
+        if (a.state === 'hiding') { a.state = 'hidden'; a.alpha = 1; }
+        else if (a.state === 'wander' && a.wait <= 0 && Math.random() < 0.02) {
+          a.wait = 0.6 + Math.random() * 1.8;
+          pickWander(a);
+        }
+      }
+      a.phase += dt * (a.moving ? 2.6 : 0.9);
+    }
+
+    // 简单分离：别让两只叠在一起
+    for (let i = 0; i < animals.length; i++) {
+      for (let j = i + 1; j < animals.length; j++) {
+        const A = animals[i], B = animals[j];
+        if (A.state === 'hidden' || B.state === 'hidden') continue;
+        const dx = B.x - A.x, dy = (B.y - A.y) * 2.2;
+        const d = Math.hypot(dx, dy);
+        if (d > 0.5 && d < 36) {
+          const push = (36 - d) / 36 * 30 * dt;
+          A.x -= dx / d * push; A.y -= dy / d * push * 0.45;
+          B.x += dx / d * push; B.y += dy / d * push * 0.45;
+        }
+      }
+    }
+  }
+
+  /* ================= 绘制：场景 ================= */
+  function drawSky(t) {
+    const b = env.bright;
+    const g = ctx.createLinearGradient(0, 0, 0, HORIZON + 60);
+    g.addColorStop(0, mix('#040816', '#4b6b96', b * 0.9));
+    g.addColorStop(0.62, mix('#0b1630', '#8aa9c6', b * 0.9));
+    g.addColorStop(1, mix('#16233f', '#c3d3de', b * 0.9));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, HORIZON + 60);
+
+    // 星星
+    const starA = env.night * (1 - b * 1.4);
+    if (starA > 0.02) {
+      for (const s of STARS) {
+        const tw = 0.55 + 0.45 * Math.sin(t * s.s + s.p);
+        ctx.globalAlpha = clamp(starA * tw, 0, 1) * 0.95;
+        circ(s.x, s.y, s.r, '#eaf2ff');
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // 月亮
+    const mx = 818, my = 96;
+    const glow = ctx.createRadialGradient(mx, my, 6, mx, my, 150);
+    glow.addColorStop(0, `rgba(255,248,220,${0.34 * env.night})`);
+    glow.addColorStop(0.35, `rgba(210,225,255,${0.12 * env.night})`);
+    glow.addColorStop(1, 'rgba(160,190,255,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(mx, my, 150, 0, Math.PI * 2); ctx.fill();
+
+    ctx.globalAlpha = clamp(env.night * 1.1 - env.bright * 0.8, 0, 1);
+    circ(mx, my, 34, '#f6f1dd');
+    circ(mx - 9, my - 8, 6, 'rgba(220,214,190,.55)');
+    circ(mx + 11, my + 7, 8, 'rgba(220,214,190,.4)');
+    ctx.globalAlpha = 1;
+  }
+
+  function drawTreeline() {
+    const color = mix('#040c10', '#173f2c', env.bright * 0.9);
+    ctx.fillStyle = color;
+    for (const t of TREELINE) {
+      ctx.beginPath();
+      ctx.ellipse(t.x, HORIZON + 6, t.w, t.h, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillRect(0, HORIZON + 2, W, 10);
+  }
+
+  function drawGround() {
+    const g = ctx.createLinearGradient(0, HORIZON, 0, H);
+    g.addColorStop(0, mix('#07130f', '#2c4b35', env.bright * 0.9));
+    g.addColorStop(1, mix('#040b0a', '#1e3527', env.bright * 0.9));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, HORIZON, W, H - HORIZON);
+
+    // 草丛
+    ctx.strokeStyle = mix('#0a1d17', '#3c6647', env.bright * 0.9);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (const t of TUFTS) {
+      if (t.y < PLAZA.y - PLAZA.ry * 0.72 && Math.abs(t.x - PLAZA.x) < PLAZA.rx * 0.95) continue;
+      ctx.moveTo(t.x, t.y);
+      ctx.lineTo(t.x + 2, t.y - t.h);
+    }
+    ctx.stroke();
+
+    // 广场
+    const pg = ctx.createRadialGradient(PLAZA.x, PLAZA.y - 30, 40, PLAZA.x, PLAZA.y, PLAZA.rx);
+    pg.addColorStop(0, mix('#1a2130', '#79808e', env.bright * 0.72));
+    pg.addColorStop(1, mix('#0e141f', '#565d6b', env.bright * 0.72));
+    ctx.beginPath();
+    ctx.ellipse(PLAZA.x, PLAZA.y, PLAZA.rx, PLAZA.ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = pg; ctx.fill();
+
+    // 石缝
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(PLAZA.x, PLAZA.y, PLAZA.rx, PLAZA.ry, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(10,16,26,.42)';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 7; i++) {
+      const ry = PLAZA.ry * i / 7;
+      ctx.beginPath();
+      ctx.ellipse(PLAZA.x, PLAZA.y - PLAZA.ry + ry * 1.15, PLAZA.rx * (1 - i * 0.05), ry * 0.55, 0, 0, Math.PI);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 广场边缘光
+    ctx.beginPath();
+    ctx.ellipse(PLAZA.x, PLAZA.y, PLAZA.rx, PLAZA.ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(170,200,255,${0.10 + 0.06 * env.night})`;
+    ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  function drawBush(b) {
+    const base = mix('#0a2419', '#3a7a4e', env.bright * 0.85);
+    const top = mix('#123524', '#5aa066', env.bright * 0.85);
+    const h = 62;
+    ctx.fillStyle = base;
+    ctx.beginPath();
+    ctx.ellipse(b.x, b.y, 46, h * 0.75, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(b.x - 46, b.y - 6, 92, 8);
+    ctx.fillStyle = top;
+    ctx.beginPath(); ctx.arc(b.x - 18, b.y - 26, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(b.x + 14, b.y - 32, 27, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(b.x + 34, b.y - 16, 19, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawLamp(l) {
+    const post = mix('#141c2a', '#5d6779', env.bright * 0.8);
+    ctx.fillStyle = post;
+    ctx.fillRect(l.x - 2.5, l.y - 148, 5, 148);
+    ctx.beginPath();
+    ctx.ellipse(l.x, l.y, 14, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 灯罩
+    ctx.beginPath();
+    ctx.moveTo(l.x - 15, l.y - 148);
+    ctx.lineTo(l.x + 15, l.y - 148);
+    ctx.lineTo(l.x + 9, l.y - 168);
+    ctx.lineTo(l.x - 9, l.y - 168);
+    ctx.closePath();
+    ctx.fillStyle = mix('#2a3242', '#6f7a8c', env.bright * 0.8);
+    ctx.fill();
+
+    const a = 0.55 + 0.45 * env.night;
+    const halo = ctx.createRadialGradient(l.x, l.y - 156, 2, l.x, l.y - 156, 96);
+    halo.addColorStop(0, `rgba(255,226,164,${0.55 * a})`);
+    halo.addColorStop(0.4, `rgba(255,205,130,${0.16 * a})`);
+    halo.addColorStop(1, 'rgba(255,190,110,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(l.x, l.y - 156, 96, 0, Math.PI * 2); ctx.fill();
+    // 地面光斑
+    const pool = ctx.createRadialGradient(l.x, l.y, 4, l.x, l.y, 110);
+    pool.addColorStop(0, `rgba(255,222,160,${0.22 * a})`);
+    pool.addColorStop(1, 'rgba(255,210,140,0)');
+    ctx.fillStyle = pool;
+    ctx.beginPath(); ctx.ellipse(l.x, l.y, 110, 32, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    circ(l.x, l.y - 158, 5, `rgba(255,240,196,${0.55 + 0.45 * env.night})`);
+  }
+
+  function drawTree(x, y, k) {
+    const c = mix('#050f10', '#1d4630', env.bright * 0.9);
+    ctx.fillStyle = c;
+    ctx.fillRect(x - 5 * k, y - 90 * k, 10 * k, 96 * k);
+    ctx.beginPath(); ctx.arc(x - 30 * k, y - 96 * k, 34 * k, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 26 * k, y - 104 * k, 38 * k, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x - 2 * k, y - 132 * k, 36 * k, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawBench(x, y) {
+    const c = mix('#0d1620', '#4b3f34', env.bright * 0.8);
+    ctx.fillStyle = c;
+    ctx.fillRect(x - 34, y - 20, 68, 5);
+    ctx.fillRect(x - 34, y - 32, 68, 4);
+    ctx.fillRect(x - 30, y - 18, 4, 18);
+    ctx.fillRect(x + 26, y - 18, 4, 18);
+  }
+
+  /* ================= 绘制：动物 ================= */
+  function drawRabbit(a) {
+    ell(0, -15, 17, 12, a.color);
+    ell(-8, -4, 7, 4, a.color);
+    ell(9, -4, 7, 4, a.color);
+    circ(-17, -17, 5.2, '#fffaf2');
+    circ(12, -27, 9.2, a.color);
+    ell(16, -45, 3.6, 14, a.color, 0.26);
+    ell(7.5, -44, 3.4, 13, a.color, -0.32);
+    ell(16, -45, 1.7, 9.5, a.accent, 0.26);
+    ell(7.5, -44, 1.6, 9, a.accent, -0.32);
+    circ(16, -29, 1.9, '#1b1b24');
+    circ(16.6, -29.6, 0.7, '#ffffff');
+    circ(21.5, -25.5, 1.5, a.accent);
+  }
+
+  function drawCat(a) {
+    ctx.strokeStyle = a.color; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-13, -16); ctx.quadraticCurveTo(-29, -22, -25, -42); ctx.stroke();
+    ell(0, -14, 15, 11, a.color);
+    ell(-7, -4, 6, 3.4, a.color);
+    ell(7, -4, 6, 3.4, a.color);
+    circ(12, -25, 8.6, a.color);
+    tri(6, -30, 4, -42, 14, -33, a.color);
+    tri(11, -33, 17, -42, 20, -29, a.color);
+    tri(8, -31, 7, -39, 13, -33, a.accent);
+    circ(15.5, -26.5, 1.8, '#241c12');
+    circ(16, -27, 0.6, '#ffffff');
+    circ(20.6, -24, 1.3, a.accent);
+    ctx.strokeStyle = 'rgba(120,72,30,.45)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(-4, -18); ctx.quadraticCurveTo(-2, -22, -6, -23); ctx.stroke();
+  }
+
+  function drawHedgehog(a) {
+    ell(0, -11, 16, 10.5, '#6d5340');
+    for (let i = 0; i < 8; i++) {
+      const t = i / 7, x = -14 + t * 24;
+      const hgt = 7 + Math.sin(t * Math.PI) * 6;
+      tri(x - 3.2, -15, x, -15 - hgt, x + 3.2, -15, '#453122');
+    }
+    ell(14, -9, 7.4, 6.4, a.accent);
+    circ(19.4, -10, 1.5, '#33251a');
+    circ(22.4, -7.6, 1.4, '#3a2a1e');
+    ell(-15, -9, 4, 3.2, '#5b4433');
+  }
+
+  function drawFox(a) {
+    ctx.save();
+    ctx.translate(-15, -17); ctx.rotate(-0.45);
+    ell(0, 0, 15, 7.5, a.color);
+    ell(-9.5, 0, 7.5, 5.4, a.accent);
+    ctx.restore();
+    ell(0, -14, 16, 11, a.color);
+    ell(-6, -4, 6, 3.4, a.color);
+    ell(7, -4, 6, 3.4, a.color);
+    circ(13, -24, 8.6, a.color);
+    tri(14, -27, 24, -22.5, 14, -18.5, a.accent);
+    tri(8, -30, 6, -43, 16, -32, a.color);
+    tri(13, -31, 18, -42, 20, -29, a.color);
+    circ(16, -25, 1.8, '#241810');
+    circ(16.5, -25.5, 0.6, '#fff');
+    circ(23, -22, 1.5, '#33200f');
+  }
+
+  const DRAW = { rabbit: drawRabbit, cat: drawCat, hedgehog: drawHedgehog, fox: drawFox };
+
+  function drawAnimal(a, t) {
+    if (a.alpha <= 0.02) return;
+    const bob = a.moving ? Math.abs(Math.sin(a.phase * 9)) * 2.6 : Math.sin(a.phase * 1.6) * 0.9;
+
+    ctx.globalAlpha = 0.24 * a.alpha;
+    ell(a.x, a.y + 1.5, 15 * a.s, 5 * a.s, '#000000');
+
+    ctx.globalAlpha = a.alpha;
+    ctx.save();
+    ctx.translate(a.x, a.y - bob);
+    ctx.scale(a.dir * a.s, a.s);
+    DRAW[a.kind](a);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+
+    if (a.state === 'flee' || a.state === 'hiding') {
+      const ay = a.y - 62 * a.s + Math.sin(t * 9 + a.phase) * 2;
+      ctx.globalAlpha = a.alpha * 0.95;
+      ctx.fillStyle = '#ffd76b';
+      ctx.beginPath();
+      ctx.roundRect(a.x - 1.8, ay - 15, 3.6, 10.5, 1.8);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(a.x, ay - 0.5, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawFireflies(t) {
+    const a = clamp(env.night * 1.3 - 0.15, 0, 1);
+    if (a < 0.05) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const f of fireflies) {
+      const x = f.x + Math.sin(t * f.sp + f.p) * 34;
+      const y = f.y + Math.cos(t * f.sp * 0.8 + f.p * 1.7) * 20;
+      const pulse = 0.45 + 0.55 * Math.max(0, Math.sin(t * 1.6 + f.p));
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 16 * f.r);
+      g.addColorStop(0, `rgba(220,255,170,${0.85 * a * pulse})`);
+      g.addColorStop(0.4, `rgba(170,240,130,${0.3 * a * pulse})`);
+      g.addColorStop(1, 'rgba(140,230,120,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, 16 * f.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* ================= 主循环 ================= */
+  let last = performance.now();
+  let clock = 0;
+
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now; clock += dt;
+
+    step(dt, now);
+    render(clock);
+
+    if (now - hudAt > 120) { hudAt = now; updateHud(); }
+    requestAnimationFrame(frame);
+  }
+
+  function step(dt, now) {
+    // 数据中断：1.5 秒没有新读数就回到空挡
+    if (env.hasData && now - env.lastSampleAt > 1500) {
+      env.hasData = false;
+      env.light = null; env.sound = null;
+      env.timedOut = true;
+      if (!demoTimer) setStatus('读数中断 · 保持夜色', '');
+    }
+
+    const targetLight = env.hasData ? lightNormOf(env.light, env.lightUnit) : 0;
+    const targetSound = env.hasData && env.sound != null ? clamp(env.sound / 4095, 0, 1) : 0;
+
+    env.lightNorm += (targetLight - env.lightNorm) * Math.min(1, dt * 3.6);
+    env.soundNorm += (targetSound - env.soundNorm) * Math.min(1, dt * 12);
+    env.bright = clamp(env.lightNorm, 0, 1);
+    env.night = 1 - env.bright * 0.92;
+
+    if (env.soundNorm > th.sound || now < env.manualLoudUntil) env.lastLoudAt = now;
+    env.loud = now - env.lastLoudAt < 1150;
+    if (env.loud && env.shake < 0.2) env.shake = 1;
+    env.shake = Math.max(0, env.shake - dt * 2.4);
+
+    env.mode = env.loud ? 'scare' : (env.lightNorm > th.light ? 'light' : 'night');
+
+    updateAnimals(dt, now);
+  }
+
+  function render(t) {
+    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    ctx.clearRect(0, 0, view.w, view.h);
+    ctx.fillStyle = '#03060f';
+    ctx.fillRect(0, 0, view.w, view.h);
+
+    const shakeX = (Math.random() - 0.5) * 6 * env.shake;
+    const shakeY = (Math.random() - 0.5) * 4 * env.shake;
+    ctx.setTransform(
+      view.dpr * view.scale, 0, 0, view.dpr * view.scale,
+      view.dpr * (view.ox + shakeX * view.scale),
+      view.dpr * (view.oy + shakeY * view.scale)
+    );
+
+    drawSky(t);
+    drawTreeline();
+    drawGround();
+
+    // 背景物件
+    drawTree(80, 344, 1.05);
+    drawTree(920, 336, 1.0);
+    drawBench(486, 376);
+
+    // 动物按纵深排序；躲进树丛的动物画在灌木后面，看起来才像藏起来了
+    const list = animals.slice().sort((a, b) => a.y - b.y);
+    const inBush = a => {
+      if (a.state === 'hidden') return true;
+      if (a.state !== 'hiding') return false;
+      const h = HIDE[a.hideIdx];
+      return Math.hypot(a.x - h.x, a.y - h.y) < 62;
+    };
+    for (const a of list) if (inBush(a)) drawAnimal(a, t);
+
+    for (const b of HIDE) drawBush({ x: b.x, y: b.y });
+    for (const l of LAMPS) drawLamp(l);
+
+    for (const a of list) if (!inBush(a)) drawAnimal(a, t);
+
+    drawFireflies(t);
+
+    // 夜色 / 灯亮
+    ctx.fillStyle = `rgba(6,10,24,${0.20 * env.night})`;
+    ctx.fillRect(0, 0, W, H);
+    if (env.bright > 0.02) {
+      ctx.fillStyle = `rgba(255,236,196,${0.10 * env.bright})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 暗角
+    const vg = ctx.createRadialGradient(W / 2, H / 2, 180, W / 2, H / 2, 620);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,.55)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  /* ================= HUD ================= */
+  let hudAt = 0;
+  function updateHud() {
+    const lt = env.light == null ? null
+      : env.lightUnit === 'lx' ? `${Math.round(env.light)} lx` : `${Math.round(env.light)} / 4095`;
+    $('vLight').textContent = lt ?? '—';
+    $('vSound').textContent = env.sound == null ? '—' : Math.round(env.sound) + ' / 4095';
+    $('barLight').style.width = (env.lightNorm * 100).toFixed(1) + '%';
+    $('barSound').style.width = (env.soundNorm * 100).toFixed(1) + '%';
+    $('markLight').style.left = (th.light * 100) + '%';
+    $('markSound').style.left = (th.sound * 100) + '%';
+
+    const out = animals.filter(a => a.alpha > 0.5).length;
+    const hidden = animals.length - out;
+    let scene = '夜色正浓，动物们出来玩了';
+    if (env.mode === 'scare') scene = '有响声！大家吓得跑远了';
+    else if (env.mode === 'light') scene = '灯亮了，大家躲进树丛';
+    else if (!env.hasData && !demoTimer) scene = '夜色正浓（等待掌控板数据）';
+    $('vScene').textContent = scene;
+    $('vCount').textContent = `在外面 ${out} 只 · 躲起来 ${hidden} 只`;
+  }
+
+  /* ================= 数据接入 ================= */
+  function handleSample(sample) {
+    env.lastSampleAt = performance.now();
+    env.hasData = true;
+    if (env.timedOut) {
+      env.timedOut = false;
+      if (connection) setStatus('实时数据 · 已恢复', 'live');
+    }
+    if (sample.board) env.board = sample.board;
+    if (sample.light != null) { env.light = sample.light; env.lightUnit = sample.lightUnit || 'raw'; }
+    if (sample.sound != null) env.sound = sample.sound;
+    window.dispatchEvent(new CustomEvent('handpy-web:sample', { detail: sample }));
+  }
+
+  /* ================= 串口生命周期 ================= */
+  const connectButton = $('btnConnect');
+  const disconnectButton = $('btnDisconnect');
+  const demoButton = $('btnDemo');
+  const logButton = $('btnLog');
+  const statusEl = $('status');
+  const firmwareHint = $('firmwareHint');
+  const serialAvailable = 'serial' in navigator;
+  let connection = null;
+  let demoTimer = null;
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text;
+    statusEl.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  function log(msg, kind = '') {
+    const d = document.createElement('div');
+    d.className = kind;
+    d.textContent = `[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] ${msg}`;
+    const box = $('log');
+    box.appendChild(d);
+    if (box.childElementCount > 120) box.firstElementChild.remove();
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function resetReadings() {
+    env.hasData = false;
+    env.light = null; env.sound = null;
+    env.lightNorm = 0; env.soundNorm = 0;
+    $('vLight').textContent = '—';
+    $('vSound').textContent = '—';
+  }
+
+  async function disconnect(session, status = '已断开') {
+    if (!session || session.closing) return;
+    session.closing = true;
+    disconnectButton.disabled = true;
+    if (session.reader) {
+      try { await session.reader.cancel(); } catch {}
+      try { await session.readTask; } catch {}
+    }
+    if (session.writer) {
+      try { await session.sensorLink?.leaveRaw(); } catch {}
+      session.writer.releaseLock();
+      session.writer = null;
+    }
+    try {
+      await session.port.close();
+    } catch (error) {
+      if (error.name !== 'InvalidStateError') log('关闭串口失败：' + error.message, 'warn');
+    } finally {
+      connection = null;
+      resetReadings();
+      setStatus(status, '');
+      connectButton.disabled = false;
+      disconnectButton.hidden = true;
+      $('protocol').disabled = demoButton.disabled = false;
+    }
+  }
+
+  async function readPort(session) {
+    const reader = session.reader;
+    try {
+      while (!session.closing) {
+        const { value, done } = await reader.read();
+        if (done || session.closing) break;
+        if (value?.length) session.sensorLink.receive(value);
+      }
+    } finally {
+      reader.releaseLock();
+      session.reader = null;
+    }
+  }
+
+  async function connect() {
+    if (!serialAvailable || !window.HandpyWeb || connection || connectButton.disabled) return;
+    if (demoTimer !== null) demo();
+    firmwareHint.hidden = true;
+    const mode = $('protocol').value;
+    connectButton.disabled = demoButton.disabled = $('protocol').disabled = true;
+    setStatus('请选择掌控板串口');
+    let phase = '选择串口';
+    let session;
+    try {
+      const port = await navigator.serial.requestPort();
+      const { usbVendorId, usbProductId } = port.getInfo();
+      const nativeUsb = usbVendorId === 0x303A && usbProductId === 0x1001;
+      phase = '打开串口';
+      setStatus('正在打开串口…');
+      await port.open({ baudRate: 115200 });
+      session = { port, closing: false, receivedSample: false };
+      connection = session;
+      disconnectButton.disabled = false;
+      disconnectButton.hidden = false;
+      resetReadings();
+      setStatus('串口已打开，等待传感器数据…');
+      const usbId = v => v?.toString(16).toUpperCase().padStart(4, '0') ?? '未知';
+      log(`串口已打开（115200，USB ${usbId(usbVendorId)}:${usbId(usbProductId)}）`);
+
+      if (!nativeUsb) {
+        try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch {}
+      }
+      if (session.closing) return;
+      phase = '传感器连接';
+      session.writer = port.writable.getWriter();
+      session.sensorLink = HandpyWeb.createSensorLink({
+        writer: session.writer, nativeUsb, mode, closing: () => session.closing,
+        onProgress: text => setStatus(text),
+        onProtocol(name) {
+          setStatus(`实时数据 · ${name}`, 'live');
+          log(`已识别 ${name}，开始读取光线与声音`, 'ok');
+        },
+        onSample(sample) {
+          session.receivedSample = true;
+          handleSample(sample);
+        }
+      });
+      session.reader = port.readable.getReader();
+      session.readTask = readPort(session);
+      session.readTask.then(() => {
+        if (!session.closing) {
+          log('串口读取已停止，可重新连接。', 'warn');
+          void disconnect(session, '串口读取已停止');
+        }
+      }, error => {
+        if (!session.closing) {
+          log('读取中断：' + error.message, 'warn');
+          void disconnect(session, '串口读取中断');
+        }
+      });
+      await session.sensorLink.run();
+    } catch (error) {
+      if (session?.closing) return;
+      if (phase === '选择串口' && error.name === 'NotFoundError') {
+        setStatus('未选择串口');
+        log('未选择串口。如果列表为空，请确认系统仍能看到掌控板的串口。', 'warn');
+        return;
+      }
+      if (session && !session.receivedSample) {
+        log(`${phase}失败：${error.message}`, 'warn');
+        await disconnect(session, '已检测到掌控板，暂无数据');
+        firmwareHint.hidden = false;
+        return;
+      }
+      const advice = session ? '请检查 USB 连接后重试。' : '请关闭占用串口的程序，然后重新连接。';
+      log(`${phase}失败：${error.message}。${advice}`, 'err');
+      if (session) await disconnect(session, `${phase}失败`);
+      else setStatus(`${phase}失败`, 'err');
+    } finally {
+      if (!session) connectButton.disabled = demoButton.disabled = $('protocol').disabled = false;
+    }
+  }
+
+  /* ================= 演示数据 ================= */
+  const demoSample = t => {
+    const c = t % 26;
+    let lx;
+    if (c < 6) lx = 18 + 6 * Math.sin(t * 2);
+    else if (c < 10) lx = 18 + 700 * smooth((c - 6) / 4);
+    else if (c < 15) lx = 718 + 45 * Math.sin(t * 3);
+    else if (c < 19) lx = 718 - 700 * smooth((c - 15) / 4);
+    else lx = 20 + 8 * Math.cos(t * 1.6);
+
+    let sound = 90 + 45 * Math.sin(t * 5.3);
+    if (c > 20.4 && c < 21.4) sound = 2700;
+    if (c > 23.2 && c < 23.8) sound = 1500;
+    return { light: Math.round(lx), lightUnit: 'lx', sound: Math.round(sound) };
+  };
+
+  function demo() {
+    firmwareHint.hidden = true;
+    if (demoTimer !== null) {
+      clearInterval(demoTimer);
+      demoTimer = null;
+      demoButton.textContent = '演示数据';
+      resetReadings();
+      setStatus('未连接');
+      return;
+    }
+    setStatus('演示中 · 模拟数据', 'live');
+    log('演示模式：灯光和掌声会自动循环，观察动物的反应');
+    demoButton.textContent = '停止演示';
+    let t = 0;
+    demoTimer = setInterval(() => {
+      t += 0.1;
+      handleSample(demoSample(t));
+    }, 100);
+  }
+
+  /* ================= 交互 ================= */
+  $('thLight').addEventListener('input', e => {
+    th.light = e.target.value / 100;
+    $('oLight').textContent = e.target.value + '%';
+  });
+  $('thSound').addEventListener('input', e => {
+    th.sound = e.target.value / 100;
+    $('oSound').textContent = e.target.value + '%';
+  });
+
+  // 点击画面 = 拍手，用于没有掌控板时测试
+  stage.addEventListener('pointerdown', () => {
+    env.manualLoudUntil = performance.now() + 420;
+    env.lastLoudAt = performance.now();
+  });
+
+  logButton.addEventListener('click', () => $('log').classList.toggle('show'));
+  connectButton.addEventListener('click', connect);
+  disconnectButton.addEventListener('click', () => void disconnect(connection));
+  demoButton.addEventListener('click', demo);
+  window.addEventListener('pagehide', () => { if (connection) void disconnect(connection); });
+  document.addEventListener('visibilitychange', () => { last = performance.now(); });
+
+  if (!serialAvailable) {
+    connectButton.disabled = true;
+    log('此浏览器不支持 Web Serial，可用「演示数据」查看效果', 'warn');
+  }
+  if (!window.HandpyWeb) {
+    connectButton.disabled = true;
+    log('采样脚本未加载。请将 board-serial.js 放回本页同一目录。', 'err');
+  } else {
+    log('页面就绪，可以连接掌控板或点「演示数据」');
+  }
+
+  resize();
+  requestAnimationFrame(frame);
+  updateHud();
+})();
+</script>
+</body>
+</html>
