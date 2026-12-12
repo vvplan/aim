@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>跳一跳浇花</title>
+<style>
+  :root{
+    --green:#4caf50; --ink:#3d5a3a; --card:#ffffff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    background:linear-gradient(160deg,#eafbe7 0%,#dff3ff 100%);
+    color:var(--ink);overflow:hidden;
+  }
+  #app{display:flex;height:100vh;width:100%;padding:14px;gap:14px;}
+  /* 左侧 2/3 花园 */
+  #gardenWrap{
+    flex:2;position:relative;border-radius:26px;overflow:hidden;
+    box-shadow:0 10px 30px rgba(80,130,80,.18);background:#d9f2ff;
+  }
+  #garden{width:100%;height:100%;display:block;cursor:pointer;}
+  /* HUD */
+  #hud{
+    position:absolute;top:14px;left:14px;display:flex;gap:16px;flex-wrap:wrap;
+    background:rgba(255,255,255,.82);backdrop-filter:blur(6px);
+    padding:10px 16px;border-radius:18px;font-size:14px;font-weight:600;
+    box-shadow:0 4px 14px rgba(0,0,0,.08);pointer-events:none;
+  }
+  .hud-item{display:flex;align-items:center;gap:6px;white-space:nowrap;}
+  .hud-item b{font-size:19px;color:var(--green);font-variant-numeric:tabular-nums;}
+  #progressBox{
+    position:absolute;left:14px;bottom:14px;width:min(360px,60%);
+    background:rgba(255,255,255,.86);border-radius:16px;padding:10px 14px;
+    box-shadow:0 4px 14px rgba(0,0,0,.08);pointer-events:none;
+  }
+  #progressLabel{font-size:13px;font-weight:600;margin-bottom:6px;display:flex;justify-content:space-between;}
+  #barTrack{height:12px;background:#e3f2dc;border-radius:99px;overflow:hidden;}
+  #barFill{height:100%;width:0%;border-radius:99px;
+    background:linear-gradient(90deg,#9be07e,#4caf50);transition:width .35s ease;}
+  #stormBanner{
+    position:absolute;top:88px;left:50%;transform:translateX(-50%) scale(.6);
+    background:linear-gradient(90deg,#ff9a9e,#fecfef,#a1c4fd,#c2e9fb);
+    color:#fff;font-weight:800;font-size:20px;padding:10px 28px;border-radius:99px;
+    opacity:0;transition:all .3s ease;text-shadow:0 1px 4px rgba(0,0,0,.2);
+    box-shadow:0 6px 18px rgba(120,150,220,.4);pointer-events:none;white-space:nowrap;
+  }
+  #stormBanner.on{opacity:1;transform:translateX(-50%) scale(1);}
+  /* 开始遮罩 */
+  #startOverlay{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:18px;background:rgba(234,251,231,.9);
+    backdrop-filter:blur(4px);z-index:5;text-align:center;padding:24px;
+  }
+  #startOverlay h1{font-size:40px;color:var(--green);letter-spacing:2px;}
+  #startOverlay p{font-size:15px;line-height:1.9;max-width:460px;color:#55704f;}
+  .bigBtn{
+    border:none;cursor:pointer;font-size:19px;font-weight:800;color:#fff;
+    padding:15px 44px;border-radius:99px;font-family:inherit;
+    background:linear-gradient(135deg,#82d368,#4caf50);
+    box-shadow:0 8px 20px rgba(76,175,80,.35);transition:transform .15s ease;
+  }
+  .bigBtn:hover{transform:translateY(-2px) scale(1.03);}
+  .bigBtn:active{transform:scale(.96);}
+  .bigBtn:disabled{opacity:.7;cursor:wait;transform:none;}
+  /* 右侧 1/3 摄像头面板 */
+  #camPanel{
+    flex:1;min-width:280px;display:flex;flex-direction:column;gap:12px;
+    background:var(--card);border-radius:26px;padding:16px;
+    box-shadow:0 10px 30px rgba(80,130,80,.15);
+  }
+  #camPanel h2{font-size:18px;display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  #camFrame{
+    position:relative;width:100%;aspect-ratio:4/3;border-radius:20px;overflow:hidden;
+    background:#22302a;border:4px solid #d8efd0;flex:none;max-height:44vh;
+  }
+  #camFrame.bounce{animation:bounce .45s ease;border-color:#9be07e;}
+  @keyframes bounce{
+    0%{transform:scale(1)}30%{transform:scale(1.06)}
+    60%{transform:scale(.97)}100%{transform:scale(1)}
+  }
+  #video{display:none;}
+  #camCanvas{width:100%;height:100%;object-fit:cover;display:block;}
+  #camMsg{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(30,50,35,.72);color:#fff;font-size:17px;font-weight:700;
+    text-align:center;padding:20px;line-height:1.7;white-space:pre-line;
+  }
+  #statusDot{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;}
+  #dot{width:10px;height:10px;border-radius:50%;background:#bbb;transition:background .3s;}
+  #dot.on{background:#4caf50;box-shadow:0 0 8px #4caf50;}
+  #comboBox{
+    text-align:center;font-size:15px;font-weight:800;min-height:46px;
+    display:flex;align-items:center;justify-content:center;
+    background:#fff8e6;border-radius:16px;padding:8px;color:#c98a12;text-align:center;
+  }
+  #comboBox.storm{background:linear-gradient(90deg,#ffe3ec,#e3f0ff);color:#6b5bd6;}
+  .smallBtn{
+    border:none;cursor:pointer;font-size:15px;font-weight:700;color:#fff;font-family:inherit;
+    padding:12px;border-radius:14px;width:100%;
+    background:linear-gradient(135deg,#ffb86b,#ff8f5e);
+    box-shadow:0 5px 14px rgba(255,143,94,.3);transition:transform .12s ease;
+  }
+  .smallBtn:active{transform:scale(.97);}
+  .ghostBtn{
+    border:2px solid #cfe8c6;cursor:pointer;font-size:14px;font-weight:700;color:#4a8a4a;font-family:inherit;
+    padding:9px;border-radius:14px;width:100%;background:#f4faf1;
+  }
+  #tipBox{font-size:12.5px;line-height:1.9;color:#6d8468;margin-top:auto;
+    background:#f4faf1;border-radius:14px;padding:12px 14px;}
+  #tipBox .warn{color:#d9744b;font-weight:700;}
+  @media (max-width:920px){
+    body{overflow:auto;}
+    #app{flex-direction:column;height:auto;min-height:100vh;}
+    #gardenWrap{flex:none;height:58vh;}
+    #camPanel{flex:none;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- 左：花园场景 -->
+  <section id="gardenWrap">
+    <canvas id="garden"></canvas>
+
+    <div id="hud">
+      <div class="hud-item">🦘 跳跃总次数 <b id="hudJumps">0</b></div>
+      <div class="hud-item">🌸 已开花 <b id="hudFlowers">0</b> / 10</div>
+      <div class="hud-item">🌿 植物 <b id="hudPlants">1</b> 株</div>
+    </div>
+
+    <div id="stormBanner">⛈️ 暴雨模式！连击不停，花儿猛长！</div>
+
+    <div id="progressBox">
+      <div id="progressLabel">
+        <span id="stageText">种子 → 发芽</span><span id="pctText">0%</span>
+      </div>
+      <div id="barTrack"><div id="barFill"></div></div>
+    </div>
+
+    <div id="startOverlay">
+      <h1>🌷 跳一跳浇花</h1>
+      <p>打开摄像头，每<b>跳一次</b>水壶就浇一次水，<br>
+         种子会发芽、长大、开花，最终养出一整片花园！<br>
+         连续快速跳跃还能触发<b>暴雨模式</b> 🌈<br>
+         （没有摄像头？也可以点击画面浇水，或按空格键）</p>
+      <button class="bigBtn" id="startBtn">开启摄像头，开始运动</button>
+      <p style="font-size:12.5px">🔒 所有画面仅在你的浏览器本地处理，不会上传任何影像</p>
+    </div>
+  </section>
+
+  <!-- 右：摄像头与控制 -->
+  <aside id="camPanel">
+    <h2>📷 动作识别
+      <span id="statusDot"><span id="dot"></span><span id="statusText">等待启动</span></span>
+    </h2>
+    <div id="camFrame">
+      <video id="video" playsinline muted></video>
+      <canvas id="camCanvas"></canvas>
+      <div id="camMsg">往后站一点，<br>让我看到完整的你 🧍</div>
+    </div>
+    <div id="comboBox">准备好了吗？跳起来吧！💪</div>
+    <button class="smallBtn" id="saveBtn">🖼️ 一键保存花园全景图 (PNG)</button>
+    <button class="ghostBtn" id="retryBtn" style="display:none">↻ 重新尝试开启摄像头</button>
+    <div id="tipBox">
+      <p>🔒 <b>隐私说明：</b>姿态识别全程在本地浏览器运行，画面不会上传或录制。</p>
+      <p class="warn">💛 温馨提示：适量运动，注意休息，跳跃时留意脚下安全。</p>
+      <p>📦 识别库与模型已预存在 mediapipe/ 目录，断网也能玩（请通过本地服务器打开页面）。</p>
+      <p id="modeTip">📌 跳跃判定：鼻子纵向起伏超过身高 15% 即记一次，500ms 冷却防误触。</p>
+    </div>
+  </aside>
+</div>
+
+<script>
+'use strict';
+/* ================= 常量与工具 ================= */
+const WATERS_PER_STAGE = 3;   // 每 3 次浇水进入下一阶段
+const MAX_PLANTS = 10;        // 花园最多 10 株
+const JUMP_RATIO = 0.15;      // 跳跃阈值：身高的 15%
+const COOLDOWN = 500;         // 跳跃冷却 ms
+const COMBO_WINDOW = 1200;    // 连击间隔窗口 ms
+const COMBO_TO_STORM = 3;     // 连击次数触发暴雨
+const STORM_DURATION = 4000;  // 暴雨模式持续 ms
+const STORM_TICK = 550;       // 暴雨中每次额外浇水间隔
+const STAGE_NAMES = ['种子','发芽','小苗','花苞','盛开'];
+const POSE_CONNECTIONS = [[0,1],[1,2],[2,3],[3,7],[0,4],[4,5],[5,6],[6,8],[9,10],
+  [11,12],[11,13],[13,15],[15,17],[15,19],[17,19],[15,21],[17,21],[12,14],[14,16],
+  [16,18],[16,20],[18,20],[16,22],[18,22],[11,23],[12,24],[23,24],[23,25],[24,26],
+  [25,27],[26,28],[27,29],[28,30],[29,31],[30,32],[27,31],[28,32]];
+
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+// 种子化随机数：同一株植物每次重绘形态一致
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hash2(x,y){let h=(x*374761393+y*668265263)|0;
+  h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16)>>>0))/4294967296;}
+
+/* ================= 全局状态 ================= */
+const garden = $('garden'), gctx = garden.getContext('2d');
+let W = 0, H = 0, dpr = 1;
+let plants = [], drops = [], splashes = [], sparkles = [], clouds = [], floats = [];
+let jumps = 0, combo = 0, lastJumpAt = 0;
+let stormUntil = 0, lastStormTick = 0;
+let mode = 'loading';           // loading | camera | click
+const can = { t: 0, x: 0 };     // 水壶倾斜进度与位置
+const groundY = () => H * 0.84;
+
+/* ================= 分形植物（每株随机形态） ================= */
+function genTree(seed){
+  const rnd = mulberry32(seed);
+  function branch(x, y, ang, len, depth){
+    const node = {x, y, ang, len, depth, children: []};
+    if(depth >= 4) return node;
+    const n = depth === 1 ? 2 : (rnd() < 0.5 ? 2 : 3);
+    for(let i = 0; i < n; i++){
+      const spread = 0.45 + rnd() * 0.35;
+      const a = ang + (i - (n - 1) / 2) * spread + (rnd() - 0.5) * 0.2;
+      const l = len * (0.68 + rnd() * 0.18);
+      node.children.push(branch(x + Math.sin(a) * l, y - Math.cos(a) * l, a, l, depth + 1));
+    }
+    return node;
+  }
+  return branch(0, 0, 0, 70, 1);
+}
+function makePlant(fx){
+  const seed = (Math.random() * 1e9) | 0;
+  return {fx, seed, tree: genTree(seed), flowerHue: (seed % 360), water: 0, stage: 0, anim: 0};
+}
+function drawFlower(ctx, x, y, hue, r){
+  ctx.save(); ctx.translate(x, y);
+  for(let i = 0; i < 6; i++){
+    const a = i / 6 * Math.PI * 2;
+    ctx.fillStyle = `hsl(${hue},85%,72%)`;
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9, r * 0.72, r * 0.45, a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#ffd66b';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function drawNode(ctx, node, anim, p){
+  // anim 为 0~4 的浮点生长进度，每 +1 长出一层枝杈
+  const prog = clamp(anim - (node.depth - 1), 0, 1);
+  if(prog <= 0) return;
+  const len = node.len * prog;
+  const ex = node.x + Math.sin(node.ang) * len;
+  const ey = node.y - Math.cos(node.ang) * len;
+  ctx.strokeStyle = node.depth <= 2 ? '#5d9c45' : '#7bc46b';
+  ctx.lineWidth = Math.max(1.6, 5 - node.depth * 0.9);
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(node.x, node.y); ctx.lineTo(ex, ey); ctx.stroke();
+  if(prog < 1) return;
+  const tip = node.children.length === 0;
+  if(node.depth >= 2 && node.depth <= 3){
+    const side = hash2(node.x * 10 | 0, node.y * 10 | 0) > 0.5 ? 1 : -1;
+    ctx.save(); ctx.translate(ex, ey); ctx.rotate(side * 0.7);
+    ctx.fillStyle = '#8fd477';
+    ctx.beginPath(); ctx.ellipse(side * 8, 0, 10, 4.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  if(tip && p.stage >= 3 && anim < 3.92){
+    // 花苞
+    ctx.fillStyle = '#b7e6a0';
+    ctx.beginPath(); ctx.ellipse(ex, ey, 5.5, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#7bc46b'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(ex, ey + 7); ctx.lineTo(ex, ey - 6); ctx.stroke();
+  }
+  if(tip && p.stage >= 4 && anim >= 3.92){
+    drawFlower(ctx, ex, ey, p.flowerHue, 9 + hash2(ex, ey) * 3);
+  }
+  node.children.forEach(c => drawNode(ctx, c, anim, p));
+}
+function drawPlant(ctx, p){
+  const px = p.fx * W, gy = groundY();
+  ctx.save(); ctx.translate(px, gy);
+  if(p.anim < 0.12){
+    // 阶段 0：土里的种子
+    const s = 1 + (p.water % 3) * 0.08;
+    ctx.fillStyle = '#b07d4f';
+    ctx.beginPath(); ctx.ellipse(0, -7, 11 * s, 8 * s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(90,55,25,.5)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-3, -10); ctx.quadraticCurveTo(0, -7, 3, -10); ctx.stroke();
+  }
+  ctx.scale(H * 0.0015, H * 0.0015);
+  drawNode(ctx, p.tree, p.anim, p);
+  ctx.restore();
+}
+
+/* ================= 花园元素 ================= */
+function initClouds(){
+  clouds = [];
+  for(let i = 0; i < 4; i++)
+    clouds.push({x: Math.random() * W, y: H * (0.06 + Math.random() * 0.16),
+      s: 0.7 + Math.random() * 0.7, v: 12 + Math.random() * 16});
+}
+function drawCloud(ctx, c){
+  ctx.save(); ctx.translate(c.x, c.y); ctx.scale(c.s, c.s);
+  ctx.fillStyle = 'rgba(255,255,255,.92)';
+  [[0,0,26],[24,-8,20],[48,0,24],[24,6,28]].forEach(([x,y,r]) => {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.restore();
+}
+function drawSun(ctx, now){
+  const cx = W * 0.88, cy = H * 0.14, r = H * 0.05;
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(now / 9000);
+  ctx.strokeStyle = 'rgba(255,214,107,.8)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  for(let i = 0; i < 12; i++){
+    const a = i / 12 * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * (r + 8), Math.sin(a) * (r + 8));
+    ctx.lineTo(Math.cos(a) * (r + 20), Math.sin(a) * (r + 20)); ctx.stroke();
+  }
+  ctx.restore();
+  const g = ctx.createRadialGradient(cx, cy, r * 0.3, cx, cy, r);
+  g.addColorStop(0, '#fff3c4'); g.addColorStop(1, '#ffd66b');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+}
+function drawGround(ctx){
+  const gy = groundY();
+  ctx.fillStyle = '#bfe8a3';
+  ctx.beginPath(); ctx.moveTo(0, gy);
+  ctx.quadraticCurveTo(W * 0.25, gy - 26, W * 0.5, gy);
+  ctx.quadraticCurveTo(W * 0.75, gy + 22, W, gy - 10);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#9ed88a';
+  ctx.beginPath(); ctx.moveTo(0, gy + 14);
+  ctx.quadraticCurveTo(W * 0.3, gy + 34, W * 0.6, gy + 16);
+  ctx.quadraticCurveTo(W * 0.85, gy + 4, W, gy + 20);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#c9a06b';
+  ctx.fillRect(0, gy + 34, W, H - gy - 34);
+  ctx.fillStyle = 'rgba(140,100,55,.25)';
+  for(let i = 0; i < 18; i++){
+    const x = (i * 97.3) % W, y = gy + 44 + (i * 53.7) % Math.max(1, H - gy - 50);
+    ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function drawRainbow(ctx, alpha){
+  const cx = W * 0.5, baseY = groundY() + 30, R = Math.min(W * 0.3, H * 0.5);
+  const colors = ['#ff6b6b','#ffa94d','#ffd43b','#69db7c','#4dabf7','#9775fa'];
+  ctx.save(); ctx.globalAlpha = alpha * 0.55; ctx.lineWidth = R * 0.07;
+  colors.forEach((c, i) => {
+    ctx.strokeStyle = c;
+    ctx.beginPath(); ctx.arc(cx, baseY, R - i * ctx.lineWidth, Math.PI, Math.PI * 2); ctx.stroke();
+  });
+  ctx.restore();
+}
+const canY = () => Math.max(H * 0.3, 170);                   // 避开顶部 HUD 与横幅
+const canScale = () => clamp(H / 620, 0.9, 1.6);
+function drawCan(ctx, x, y, tilt){
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-tilt * 0.6);   // 负角度让壶嘴朝下
+  ctx.scale(canScale(), canScale());
+  ctx.fillStyle = '#7fb3d5';
+  ctx.beginPath(); ctx.moveTo(-34, -8); ctx.lineTo(-58, -20);
+  ctx.lineTo(-58, -8); ctx.lineTo(-34, 6); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(-34, -24, 66, 46, 12); ctx.fill();
+  ctx.fillStyle = '#a5cfe8';
+  ctx.beginPath(); ctx.roundRect(-28, -19, 40, 14, 7); ctx.fill();
+  ctx.strokeStyle = '#5e93b5'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(36, -2, 13, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+  ctx.restore();
+}
+
+/* ================= 粒子 ================= */
+function spawnDrops(p){
+  const targetX = p ? p.fx * W : W * 0.5;
+  const sx = targetX - 54 * canScale(), sy = canY() - 14 * canScale(), g = 1200, d = groundY() + 30 - sy;
+  for(let i = 0; i < 16; i++){
+    const vy = 60 * Math.random();
+    const T = (-vy + Math.sqrt(vy * vy + 2 * g * d)) / g;   // 落地时间
+    drops.push({x: sx + (Math.random() - 0.5) * 8, y: sy,
+      vx: (targetX - sx + (Math.random() - 0.5) * 34) / T,
+      vy, r: 3 + Math.random() * 2.5, g});
+  }
+}
+function spawnRain(){
+  for(let i = 0; i < 3; i++)
+    drops.push({x: Math.random() * (W + 120), y: -10, vx: -60, vy: 850 + Math.random() * 200,
+      r: 2.5 + Math.random() * 2, g: 0, rain: true});
+}
+function spawnSparkles(hue){
+  for(let i = 0; i < 16; i++)
+    sparkles.push({x: W * (0.08 + Math.random() * 0.84), y: groundY() - Math.random() * 100,
+      vx: (Math.random() - 0.5) * 120, vy: -80 - Math.random() * 80,
+      life: 1, r: 3 + Math.random() * 4,
+      hue: hue != null ? (hue + Math.random() * 60 - 30) % 360 : null});
+}
+function addFloat(x, y, text, color){
+  floats = floats.filter(f => Math.abs(f.x - x) > 8);            // 同一株只保留最新一条
+  if(floats.length >= 4) floats.shift();
+  floats.push({x: clamp(x, 70, W - 70), y, text, color: color || '#2f7d32', life: 1});
+}
+
+/* ================= 游戏逻辑 ================= */
+function randFx(){
+  for(let i = 0; i < 40; i++){
+    const fx = 0.08 + Math.random() * 0.84;
+    if(plants.every(p => Math.abs(p.fx - fx) > 0.09)) return fx;
+  }
+  return 0.08 + Math.random() * 0.84;
+}
+function waterPlant(){
+  let p = plants.find(p => p.stage < 4);
+  let isNew = false;
+  if(!p){
+    if(plants.length < MAX_PLANTS){ p = makePlant(randFx()); plants.push(p); isNew = true; }
+    else { spawnSparkles(); addFloat(W * 0.5, H * 0.55, '🌸 满园花开！', '#e6739c'); return null; }
+  }
+  const before = p.stage;
+  p.water++;
+  p.stage = Math.min(4, Math.floor(p.water / WATERS_PER_STAGE));
+  const x = p.fx * W, y = groundY() - 40 - p.stage * 36;
+  if(p.stage > before && p.stage < 4){
+    addFloat(x, y, isNew ? '🌰 种下新种子！' : '🌱 长大啦：' + STAGE_NAMES[p.stage]);
+    spawnSparkles();
+  }else if(p.stage > before){
+    addFloat(x, y, '🌸 盛开！', '#e6739c');
+    for(let i = 0; i < 3; i++) spawnSparkles(p.flowerHue);
+  }
+  return p;
+}
+function doWater(){
+  const now = performance.now();
+  jumps++;
+  combo = (now - lastJumpAt < COMBO_WINDOW) ? combo + 1 : 1;
+  lastJumpAt = now;
+  if(combo >= COMBO_TO_STORM && now >= stormUntil){
+    stormUntil = now + STORM_DURATION; lastStormTick = now;
+  }
+  const p = waterPlant();
+  can.t = 1; can.x = p ? p.fx * W : W * 0.5;
+  spawnDrops(p);
+  bounceFrame();
+}
+function bounceFrame(){
+  const f = $('camFrame');
+  f.classList.remove('bounce'); void f.offsetWidth; f.classList.add('bounce');
+}
+function refreshHud(now){
+  $('hudJumps').textContent = jumps;
+  $('hudFlowers').textContent = plants.filter(p => p.stage === 4).length;
+  $('hudPlants').textContent = plants.length;
+  const t = plants.find(p => p.stage < 4);
+  let pct, label;
+  if(t){
+    pct = (t.water % WATERS_PER_STAGE) / WATERS_PER_STAGE * 100;
+    label = `${STAGE_NAMES[t.stage]} → ${STAGE_NAMES[t.stage + 1]}`;
+  }else{ pct = 100; label = '花园已满园盛开 🌸'; }
+  $('barFill').style.width = pct + '%';
+  $('pctText').textContent = Math.round(pct) + '%';
+  $('stageText').textContent = label;
+  const stormOn = now < stormUntil;
+  $('stormBanner').classList.toggle('on', stormOn);
+  const cb = $('comboBox');
+  cb.classList.toggle('storm', stormOn);
+  if(stormOn) cb.textContent = '🌈 暴雨模式进行中，植物飞速生长！';
+  else if(combo >= 2) cb.textContent = `🔥 连击 x${combo}，再来一下触发暴雨！`;
+  else if(mode === 'click') cb.textContent = '👆 点击花园画面或按空格键浇水';
+  else if(mode === 'camera') cb.textContent = '🦘 跳起来浇水（也可按空格键）';
+  else cb.textContent = '准备好了吗？跳起来吧！💪';
+}
+
+/* ================= 主循环 ================= */
+let lastTs = performance.now();
+function update(now, dt){
+  const t = dt / 1000;
+  const gdt = Math.min(250, dt);                     // 生长动画按真实时间推进
+  plants.forEach(p => { p.anim += (p.stage - p.anim) * Math.min(1, gdt / 280); });
+  can.t = Math.max(0, can.t - dt / 650);
+  const gy = groundY();
+  drops = drops.filter(d => {
+    d.vy += d.g * t; d.x += d.vx * t; d.y += d.vy * t;
+    if(d.y >= gy + 30){
+      splashes.push({x: d.x, y: gy + 30, r: d.rain ? 2 : 4, life: d.rain ? 0.5 : 1});
+      return false;
+    }
+    return d.y < H + 20;
+  });
+  if(splashes.length > 400) splashes.splice(0, splashes.length - 400);
+  splashes = splashes.filter(s => { s.r += 40 * t; s.life -= 2.2 * t; return s.life > 0; });
+  sparkles = sparkles.filter(s => { s.x += s.vx * t; s.y += s.vy * t; s.life -= 0.9 * t; return s.life > 0; });
+  floats = floats.filter(f => { f.y -= 40 * t; f.life -= 0.7 * t; return f.life > 0; });
+  clouds.forEach(c => { c.x += c.v * t; if(c.x - 90 * c.s > W) c.x = -90 * c.s; });
+  if(combo > 0 && now - lastJumpAt > COMBO_WINDOW) combo = 0;
+  if(now < stormUntil){
+    spawnRain();
+    if(Math.random() < 0.3) spawnSparkles(Math.random() * 360);
+    if(now - lastStormTick > STORM_TICK){ lastStormTick = now; waterPlant(); }
+  }
+  refreshHud(now);
+}
+function render(now){
+  const sky = gctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#cdeaff'); sky.addColorStop(0.75, '#eafbe7'); sky.addColorStop(1, '#eafbe7');
+  gctx.fillStyle = sky; gctx.fillRect(0, 0, W, H);
+  drawSun(gctx, now);
+  clouds.forEach(c => drawCloud(gctx, c));
+  if(now < stormUntil){
+    const remain = stormUntil - now;
+    drawRainbow(gctx, clamp(Math.min(remain, STORM_DURATION - remain) / 400, 0, 1));
+  }
+  drawGround(gctx);
+  plants.forEach(p => drawPlant(gctx, p));
+  // 水壶悬停在正在生长的植物上方
+  const target = plants.find(p => p.stage < 4);
+  const canX = target ? target.fx * W : W * 0.5;
+  can.x += (canX - can.x) * 0.08;
+  const tilt = Math.sin(clamp((1 - can.t) * 2.5, 0, 1) * Math.PI);
+  drawCan(gctx, can.x, canY(), tilt);
+  drops.forEach(d => {
+    gctx.fillStyle = d.rain ? 'rgba(120,190,240,.7)' : '#57a9e8';
+    gctx.beginPath();
+    if(d.rain) gctx.ellipse(d.x, d.y, d.r * 0.5, d.r * 1.6, Math.atan2(d.vy, d.vx) - Math.PI / 2, 0, Math.PI * 2);
+    else gctx.ellipse(d.x, d.y, d.r * 0.8, d.r * 1.25, 0, 0, Math.PI * 2);
+    gctx.fill();
+  });
+  splashes.forEach(s => {
+    gctx.strokeStyle = `rgba(87,169,232,${Math.max(0, s.life) * 0.8})`; gctx.lineWidth = 2;
+    gctx.beginPath(); gctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); gctx.stroke();
+  });
+  sparkles.forEach(s => {
+    gctx.globalAlpha = Math.max(0, s.life);
+    gctx.fillStyle = s.hue == null ? '#ffd66b' : `hsl(${s.hue},90%,68%)`;
+    gctx.beginPath(); gctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); gctx.fill();
+    gctx.globalAlpha = 1;
+  });
+  gctx.textAlign = 'center'; gctx.font = '800 20px "PingFang SC","Microsoft YaHei",sans-serif';
+  floats.forEach(f => {
+    gctx.globalAlpha = Math.max(0, Math.min(1, f.life * 2));
+    gctx.lineWidth = 4; gctx.strokeStyle = '#fff';
+    gctx.strokeText(f.text, f.x, f.y);
+    gctx.fillStyle = f.color; gctx.fillText(f.text, f.x, f.y);
+    gctx.globalAlpha = 1;
+  });
+}
+function loop(now){
+  const dt = Math.min(50, now - lastTs); lastTs = now;
+  update(now, dt); render(now);
+  requestAnimationFrame(loop);
+}
+
+/* ================= 摄像头 + MediaPipe Pose ================= */
+const video = $('video'), camCanvas = $('camCanvas'), cctx = camCanvas.getContext('2d');
+const jd = {base: null, minY: 1, height: null, air: false, airAt: 0, lastJump: 0, bad: 0};
+
+// 返回 'jump'（落地且确认是一次跳跃）| 'ok' | 'bad'（未见完整全身）
+function detectJump(lm, now){
+  const ok = o => o && (o.visibility == null || o.visibility > 0.5);
+  const nose = lm[0], hL = lm[23], hR = lm[24], aL = lm[27], aR = lm[28];
+  const hasFoot = ok(aL) || ok(aR);
+  if(!ok(nose) || !ok(hL) || !ok(hR) || !hasFoot) return 'bad';
+  const ankles = [aL, aR].filter(ok).map(o => o.y);
+  const height = ankles.reduce((s, v) => s + v, 0) / ankles.length - nose.y;   // 鼻子到脚踝 ≈ 身高
+  if(height < 0.1) return 'bad';
+  const y = nose.y;
+  if(jd.base == null){ jd.base = y; jd.minY = y; jd.height = height; return 'ok'; }
+  const thr = JUMP_RATIO * (jd.air ? jd.height : height);   // 腾空时沿用起跳前的身高，避免抖动放大阈值
+  if(!jd.air){
+    if(y < jd.base - thr * 0.6){                       // 上升中：离地
+      jd.air = true; jd.airAt = now; jd.minY = y; jd.height = height;
+    }else if(y > jd.base - thr * 0.15){
+      jd.base = jd.base * 0.94 + y * 0.06;             // 仅在基线附近才自适应，起跳初段保持冻结
+    }
+  }else{
+    jd.minY = Math.min(jd.minY, y);
+    if(now - jd.airAt > 1600){                         // 异常超时复位
+      jd.air = false; jd.base = y;
+    }else if(y >= jd.base - thr * 0.2){                // 下落回到地面
+      const up = jd.base - jd.minY;                    // 上升 + 下落的总幅度
+      jd.air = false; jd.base = y;
+      if(up >= thr && now - jd.lastJump > COOLDOWN){
+        jd.lastJump = now; return 'jump';
+      }
+    }
+  }
+  return 'ok';
+}
+function drawCamera(results){
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+  if(camCanvas.width !== vw){ camCanvas.width = vw; camCanvas.height = vh; }
+  cctx.save();
+  cctx.translate(vw, 0); cctx.scale(-1, 1);            // 画面与骨架统一镜像，符合照镜子习惯
+  cctx.drawImage(video, 0, 0, vw, vh);
+  const lm = results.poseLandmarks;
+  if(lm){
+    cctx.strokeStyle = 'rgba(255,255,255,.9)'; cctx.lineWidth = 3; cctx.lineCap = 'round';
+    POSE_CONNECTIONS.forEach(([a, b]) => {
+      const pa = lm[a], pb = lm[b];
+      if(!pa || !pb || (pa.visibility ?? 1) < 0.5 || (pb.visibility ?? 1) < 0.5) return;
+      cctx.beginPath();
+      cctx.moveTo(pa.x * vw, pa.y * vh); cctx.lineTo(pb.x * vw, pb.y * vh); cctx.stroke();
+    });
+    cctx.fillStyle = '#7be495';
+    lm.forEach(p => {
+      if((p.visibility ?? 1) < 0.5) return;
+      cctx.beginPath(); cctx.arc(p.x * vw, p.y * vh, 4.5, 0, Math.PI * 2); cctx.fill();
+    });
+  }
+  cctx.restore();
+}
+function showCamMsg(show, text){
+  const m = $('camMsg');
+  if(text) m.textContent = text;
+  m.style.display = show ? 'flex' : 'none';
+}
+function onResults(results){
+  drawCamera(results);
+  const lm = results.poseLandmarks;
+  const r = lm ? detectJump(lm, performance.now()) : 'bad';
+  if(r === 'bad'){
+    jd.bad++;
+    if(jd.bad > 10){ jd.base = null; jd.air = false; showCamMsg(true); }
+  }else{
+    jd.bad = 0; showCamMsg(false);
+    if(r === 'jump') doWater();
+  }
+}
+/* ================= 识别库加载：本地文件优先，失败再依次回退 CDN ================= */
+const SDK_VERSION = { camera_utils: '0.3.1675466862', pose: '0.5.1675469404' };
+const SDK_SOURCES = [
+  { name: '本地文件', url: (pkg, f) => `mediapipe/${f}` },
+  { name: 'npmmirror', url: (pkg, f) => `https://registry.npmmirror.com/@mediapipe/${pkg}/${SDK_VERSION[pkg]}/files/${f}` },
+  { name: 'jsDelivr', url: (pkg, f) => `https://cdn.jsdelivr.net/npm/@mediapipe/${pkg}/${f}` },
+  { name: 'unpkg', url: (pkg, f) => `https://unpkg.com/@mediapipe/${pkg}@${SDK_VERSION[pkg]}/${f}` },
+];
+let sdkSource = null;          // 加载成功的来源，模型文件也从同一来源加载
+function loadScript(src, timeout){
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    const timer = setTimeout(() => { s.remove(); reject(new Error('加载超时')); }, timeout);
+    s.src = src;
+    s.onload = () => { clearTimeout(timer); resolve(); };
+    s.onerror = () => { clearTimeout(timer); s.remove(); reject(new Error('无法连接')); };
+    document.head.appendChild(s);
+  });
+}
+async function loadSdkFrom(src){
+  await loadScript(src.url('camera_utils', 'camera_utils.js'), 8000);
+  await loadScript(src.url('pose', 'pose.js'), 8000);
+  if(!window.Pose || !window.Camera) throw new Error('脚本内容异常');
+}
+function withTimeout(promise, ms){
+  return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('加载超时')), ms))]);
+}
+let poseCamera = null, sendErrors = 0;
+async function stopCamera(){
+  if(!poseCamera) return;
+  const c = poseCamera; poseCamera = null;
+  try{ await c.stop(); }catch(err){ /* 摄像头可能已释放 */ }
+}
+async function initCamera(){
+  const btn = $('startBtn');
+  const setBtn = text => { btn.textContent = text; btn.disabled = true; };
+  $('retryBtn').style.display = 'none';
+  try{
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new DOMException('', 'SecurityError');
+    let pose = null, lastErr;
+    for(const src of SDK_SOURCES){
+      setBtn(`正在加载识别库（${src.name}）…`);
+      try{
+        await loadSdkFrom(src);
+        const p = new Pose({ locateFile: f => src.url('pose', f) });
+        p.setOptions({modelComplexity: 0, smoothLandmarks: true,
+          minDetectionConfidence: 0.5, minTrackingConfidence: 0.5});
+        p.onResults(onResults);
+        setBtn(`正在加载识别模型（${src.name}）…`);
+        // 必须等模型就绪后再送入摄像头画面，否则模型初始化会失败
+        await withTimeout(p.initialize(), 90000);
+        pose = p; sdkSource = src; break;
+      }catch(err){ lastErr = err; }
+    }
+    if(!pose) throw lastErr || new Error('加载失败');
+    setBtn('正在开启摄像头…');
+    await stopCamera();
+    sendErrors = 0;
+    poseCamera = new Camera(video, {
+      onFrame: async () => {
+        try{ await pose.send({image: video}); sendErrors = 0; }
+        catch(err){ if(++sendErrors >= 3){ stopCamera(); fallbackMode(err); } }
+      },
+      width: 640, height: 480
+    });
+    await poseCamera.start();
+    mode = 'camera';
+    jd.base = null; jd.air = false;
+    $('startOverlay').style.display = 'none';
+    $('dot').classList.add('on'); $('statusText').textContent = '摄像头识别中';
+    $('modeTip').textContent = '📌 跳跃判定：鼻子纵向起伏超过身高 15% 即记一次，500ms 冷却防误触。';
+  }catch(err){
+    await stopCamera();
+    fallbackMode(err);
+  }
+}
+function fallbackMode(err){
+  mode = 'click';
+  $('startOverlay').style.display = 'none';
+  $('statusText').textContent = '点击浇水模式';
+  let msg = '摄像头不可用';
+  if(err && err.name === 'NotAllowedError') msg = '摄像头权限被拒绝';
+  else if(err && err.name === 'NotFoundError') msg = '未检测到摄像头设备';
+  else if(err && err.name === 'SecurityError') msg = '当前页面无法调用摄像头（请用 localhost 或 https 访问）';
+  else if(err && err.message === 'sdk-missing') msg = '识别库加载失败（可能处于离线环境）';
+  else if(err && err.message) msg = '识别库或模型加载失败（' + err.message + '）';
+  $('modeTip').textContent = `📌 ${msg}，已切换为「点击浇水模式」：点击左侧花园画面或按空格键即可浇水。`;
+  showCamMsg(true, msg + '\n已切换为点击浇水模式');
+  $('retryBtn').style.display = 'block';
+}
+
+/* ================= 事件与启动 ================= */
+$('startBtn').addEventListener('click', initCamera);
+$('retryBtn').addEventListener('click', initCamera);
+garden.addEventListener('pointerdown', () => { if(mode === 'click') doWater(); });
+window.addEventListener('keydown', e => {
+  if(e.code === 'Space' && mode !== 'loading'){ e.preventDefault(); doWater(); }
+});
+$('saveBtn').addEventListener('click', () => {
+  // 复制一份画布并加上标题条，导出 PNG
+  const out = document.createElement('canvas');
+  out.width = garden.width; out.height = garden.height;
+  const c = out.getContext('2d');
+  c.drawImage(garden, 0, 0);
+  const fs = Math.round(26 * dpr), pad = Math.round(16 * dpr);
+  c.font = `800 ${fs}px "PingFang SC","Microsoft YaHei",sans-serif`;
+  const text = `🌷 我的花园 · 跳跃 ${jumps} 次 · 开花 ${plants.filter(p => p.stage === 4).length} 株`;
+  const tw = c.measureText(text).width;
+  const bw = tw + pad * 2, bh = fs + pad * 1.4;
+  c.fillStyle = 'rgba(255,255,255,.9)';
+  c.beginPath(); c.roundRect(garden.width - bw - 14 * dpr, 14 * dpr, bw, bh, 14 * dpr); c.fill();
+  c.fillStyle = '#3d5a3a'; c.textBaseline = 'middle'; c.textAlign = 'left';
+  c.fillText(text, garden.width - bw - 14 * dpr + pad, 14 * dpr + bh / 2);
+  const a = document.createElement('a');
+  a.download = '我的花园-' + new Date().toISOString().slice(0, 10) + '.png';
+  a.href = out.toDataURL('image/png');
+  a.click();
+});
+function resize(){
+  const r = garden.getBoundingClientRect();
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = r.width; H = r.height;
+  garden.width = Math.round(W * dpr); garden.height = Math.round(H * dpr);
+  gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if(!clouds.length) initClouds();
+}
+window.addEventListener('resize', resize);
+
+// 初始一株位于中央的种子
+plants.push(makePlant(0.5));
+resize();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

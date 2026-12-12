@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>掌控板 3D 赛车</title>
+<style>
+  :root { --ink:#1c2430; --muted:#6b7684; --line:#e4e8ee; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:16px 20px; background:#0f141b; color:#e8edf3;
+         font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  header { display:flex; align-items:baseline; gap:12px; margin-bottom:10px; flex-wrap:wrap; }
+  h1 { font-size:20px; margin:0; }
+  .muted { color:#9aa7b6; font-size:13px; }
+  #status { margin-left:auto; font-size:13px; color:#ffd27a; font-variant-numeric:tabular-nums; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  button, select { font:inherit; font-size:13px; padding:7px 14px; border-radius:9px;
+           border:1px solid #3a4657; background:#1b2432; color:#e8edf3; cursor:pointer; }
+  button.primary { background:#f5a623; color:#1c2430; border-color:#f5a623; font-weight:600; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  #firmwareHint { margin:0 0 10px; padding:10px 14px; border:1px solid #e8ce9e;
+                  border-radius:9px; background:#3a2f16; color:#ffe3a6; font-size:13px; }
+  #firmwareHint a { color:#ffd27a; font-weight:600; }
+  #stage { position:relative; border-radius:14px; overflow:hidden; border:1px solid #26303f; background:#000; }
+  canvas { display:block; width:100%; height:auto; }
+  #help { display:flex; flex-wrap:wrap; gap:6px 22px; margin:10px 0 0; font-size:13px; color:#9aa7b6; }
+  #help b { color:#e8edf3; font-weight:600; }
+  #log { margin-top:10px; background:#1b2432; color:#c3cfdd; border-radius:10px; padding:10px 12px;
+         height:86px; overflow-y:auto; font:12px/1.6 ui-monospace,Menlo,monospace; }
+  #log .err { color:#ff9a8f; } #log .ok { color:#7fe0b0; } #log .warn { color:#ffcc7a; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>掌控板 3D 赛车</h1>
+    <span class="muted">按 A 加速 · 按 B 减速 · 左右倾斜变换车道</span>
+    <span id="status" role="status">未连接</span>
+  </header>
+
+  <div class="toolbar">
+    <button id="btnConnect" class="primary">连接掌控板</button>
+    <button id="btnDisconnect" hidden>断开连接</button>
+    <button id="btnDemo">自动驾驶演示</button>
+    <label class="muted" for="tiltDir">倾斜方向</label>
+    <select id="tiltDir">
+      <option value="-1">向右倾 → 向右变道</option>
+      <option value="1">向右倾 → 向左变道（反转）</option>
+    </select>
+    <button id="btnLevel">校平</button>
+  </div>
+
+  <p id="firmwareHint" role="status" hidden>
+    已检测到掌控板，但收不到可用的传感器数据，常见原因是固件不兼容。
+    请到 <a href="https://online.mpython.cn/" target="_blank" rel="noopener noreferrer">mPython 在线平台</a>
+    选择对应板型，更新固件后回到本页重新连接。
+  </p>
+
+  <div id="stage"><canvas id="game" width="1100" height="620"></canvas></div>
+  <div id="help">
+    <span><b>A 键</b> 按住加速</span>
+    <span><b>B 键</b> 按住减速</span>
+    <span><b>左右倾斜</b> 变换车道</span>
+    <span><b>键盘</b> ↑ ↓ ← → 也可操作，回车开始</span>
+  </div>
+
+  <div id="log"></div>
+
+  <script src="board-serial.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

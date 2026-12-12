@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>窗边光照实验</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="three.js"></script>
+  <script defer src="scene.js"></script>
+  <script defer src="board-serial.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="brand"><span class="window-icon" aria-hidden="true"></span>掌控板实验室</div>
+      <div class="connection" id="connection" role="status" data-tone="idle"><span></span><span id="status">未连接</span></div>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <h1>窗边光照实验</h1>
+      <p>用掌控板感知环境光，观察书桌上的台灯如何随明暗自动开关。</p>
+    </div>
+    <div class="layout">
+      <section class="scene-panel" aria-label="窗边书桌三维场景">
+        <div class="scene" id="scene" role="img" aria-label="日间的窗边书桌，台灯关闭"></div>
+        <div class="weather" id="weather" data-night="false"><span aria-hidden="true"></span><b>白天</b></div>
+        <p class="scene-error" id="scene-error" hidden>三维场景加载失败。请在支持 WebGL 2 的 Chrome 或 Edge 中打开。</p>
+        <div class="scene-caption"><span>窗边书桌</span><span class="lamp-indicator" id="scene-lamp" data-on="false">台灯已关闭</span></div>
+      </section>
+      <aside class="controls" aria-label="光照与设备控制">
+        <section class="readings" aria-labelledby="reading-title">
+          <div class="reading-header"><h2 id="reading-title">环境光照</h2><span id="source">等待数据</span></div>
+          <div class="reading"><strong id="value">—</strong><span id="unit"></span></div>
+          <div class="meter" id="meter" data-ready="false" aria-hidden="true">
+            <span class="threshold-mark on-mark"></span><span class="threshold-mark off-mark"></span><span class="reading-dot"></span>
+          </div>
+          <div class="meter-labels" aria-hidden="true"><span>暗</span><span>亮</span></div>
+          <div class="rule" id="rule" aria-labelledby="rule-title">
+            <h3 id="rule-title">自动开关规则 <span id="rule-unit">lx</span></h3>
+            <div class="rule-grid">
+              <label for="on-level">开灯 <span>≤</span></label><input id="on-level" type="number" min="0" step="1" value="50">
+              <label for="off-level">关灯 <span>≥</span></label><input id="off-level" type="number" min="1" step="1" value="80">
+            </div>
+            <p id="rule-note">两个阈值之间保持当前灯光。</p>
+          </div>
+        </section>
+        <section class="device" aria-labelledby="device-title">
+          <h2 id="device-title">连接设备</h2>
+          <div class="device-actions">
+            <button class="connect" id="connect"><span class="usb-icon" aria-hidden="true"></span>连接掌控板</button>
+            <button class="connect" id="disconnect" hidden>断开连接</button>
+            <button class="demo" id="demo" aria-expanded="false" aria-controls="demo-controls">演示数据</button>
+          </div>
+          <div class="demo-controls" id="demo-controls" hidden>
+            <label for="demo-level">模拟光照 <span id="demo-value">220 lx</span></label>
+            <input id="demo-level" type="range" min="0" max="300" value="220">
+            <div class="presets"><button id="demo-dark">模拟天黑</button><button id="demo-light">模拟天亮</button></div>
+          </div>
+          <p class="device-hint" id="device-hint">请使用桌面版 Chrome 或 Edge。连接 mPython 固件时，会中断板上运行的程序。</p>
+          <details><summary>连接选项</summary>
+            <label for="protocol">固件识别</label>
+            <select id="protocol"><option value="auto">自动识别</option><option value="micropython">原厂 mPython</option><option value="firmata">FirmataExpress</option></select>
+          </details>
+          <p class="feedback" id="feedback" role="status" hidden></p>
+        </section>
+      </aside>
+    </div>
+    <footer><span>用手遮住传感器，再松开，试试台灯的变化。</span><span>Three.js 场景 / USB 光照采样</span></footer>
+  </main>
+</body>
+</html>

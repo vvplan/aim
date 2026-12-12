@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>情绪天气 · Emotion Weather</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<!-- 面部模型资源预取（与页面同域托管，随发布打包，不依赖外部 CDN） -->
+<link rel="prefetch" href="assets/face_mesh/face_mesh.js">
+<link rel="prefetch" href="assets/face_mesh/face_mesh_solution_simd_wasm_bin.js">
+<link rel="prefetch" href="assets/face_mesh/face_mesh_solution_simd_wasm_bin.wasm">
+<link rel="prefetch" href="assets/face_mesh/face_mesh_solution_packed_assets.data">
+<link rel="prefetch" href="assets/face_mesh/face_mesh_solution_packed_assets_loader.js">
+<style>
+  :root{
+    --card-bg: rgba(255,255,255,.72);
+    --card-border: rgba(255,255,255,.85);
+    --ink: #4a5568;
+    --ink-soft: #7b8794;
+    --accent: #ff9d6c;
+    --radius: 22px;
+    --shadow: 0 10px 30px rgba(70,90,120,.18);
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ width:100%; height:100%; overflow:hidden; }
+  body{
+    font-family:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:var(--ink);
+    background:#cfd9e6;
+  }
+  #scene{ position:fixed; inset:0; width:100%; height:100%; display:block; }
+
+  /* ===== 顶部标题与控制 ===== */
+  .topbar{
+    position:fixed; top:18px; left:20px; right:20px;
+    display:flex; align-items:flex-start; justify-content:space-between;
+    pointer-events:none; z-index:20;
+  }
+  .brand{
+    pointer-events:auto;
+    background:var(--card-bg); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border:1px solid var(--card-border); border-radius:var(--radius);
+    padding:12px 20px; box-shadow:var(--shadow);
+  }
+  .brand h1{
+    font-family:"ZCOOL KuaiLe","Noto Sans SC",sans-serif;
+    font-size:22px; font-weight:400; letter-spacing:2px; color:#5a6b8c;
+    display:flex; align-items:center; gap:8px;
+  }
+  .brand p{ font-size:11px; color:var(--ink-soft); margin-top:3px; letter-spacing:.5px; }
+  .controls{ display:flex; gap:10px; pointer-events:auto; }
+  .ctl-btn{
+    width:48px; height:48px; border-radius:16px; border:1px solid var(--card-border);
+    background:var(--card-bg); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    box-shadow:var(--shadow); cursor:pointer; font-size:21px;
+    display:flex; align-items:center; justify-content:center;
+    transition:transform .2s ease, background .3s ease;
+    color:var(--ink);
+  }
+  .ctl-btn:hover{ transform:translateY(-2px) scale(1.05); }
+  .ctl-btn.active{ background:rgba(255,214,165,.9); }
+  .ctl-btn .tip{
+    position:absolute; top:56px; right:0; white-space:nowrap;
+    background:rgba(70,85,110,.85); color:#fff; font-size:11px;
+    padding:5px 10px; border-radius:10px; opacity:0; pointer-events:none;
+    transition:opacity .2s;
+  }
+  .ctl-wrap{ position:relative; }
+  .ctl-wrap:hover .tip{ opacity:1; }
+
+  /* ===== 状态语句卡片 ===== */
+  .status-card{
+    position:fixed; left:20px; bottom:22px; z-index:20;
+    background:var(--card-bg); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border:1px solid var(--card-border); border-radius:var(--radius);
+    padding:14px 22px; box-shadow:var(--shadow);
+    max-width:min(420px, calc(100vw - 40px));
+    transition:opacity .6s ease, transform .6s ease;
+  }
+  .status-card .line{ font-size:17px; font-weight:500; letter-spacing:.5px; line-height:1.5; }
+  .status-card .sub{ font-size:11px; color:var(--ink-soft); margin-top:4px; }
+  .status-card.swap{ opacity:0; transform:translateY(8px); }
+
+  /* ===== 摄像头画中画 ===== */
+  .pip{
+    position:fixed; right:20px; bottom:22px; z-index:20;
+    width:200px; border-radius:20px; overflow:hidden;
+    border:3px solid rgba(255,255,255,.85);
+    box-shadow:var(--shadow);
+    background:#2d3748;
+    display:none;
+    aspect-ratio:4/3;
+  }
+  .pip.show{ display:block; animation:pop .45s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes pop{ from{ transform:scale(.6); opacity:0; } to{ transform:scale(1); opacity:1; } }
+  .pip video, .pip canvas{
+    position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+    transform:scaleX(-1);
+  }
+  .pip .pip-tag{
+    position:absolute; left:8px; top:8px; z-index:3;
+    background:rgba(45,55,72,.55); color:#fff; font-size:10px;
+    padding:3px 9px; border-radius:999px; display:flex; align-items:center; gap:5px;
+    backdrop-filter:blur(6px);
+  }
+  .pip .dot{ width:7px; height:7px; border-radius:50%; background:#9aa7b8; transition:background .3s; }
+  .pip .dot.on{ background:#68d391; box-shadow:0 0 6px #68d391; }
+
+  /* ===== 启动遮罩 ===== */
+  .overlay{
+    position:fixed; inset:0; z-index:40;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(190,205,225,.35); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    transition:opacity .6s ease;
+  }
+  .overlay.hide{ opacity:0; pointer-events:none; }
+  .start-card{
+    background:rgba(255,255,255,.88); backdrop-filter:blur(20px);
+    border:1px solid #fff; border-radius:28px;
+    padding:38px 42px; text-align:center;
+    box-shadow:0 20px 60px rgba(70,90,120,.25);
+    max-width:min(430px, calc(100vw - 40px));
+    animation:pop .5s cubic-bezier(.34,1.56,.64,1);
+  }
+  .start-card .emoji-row{ font-size:34px; letter-spacing:8px; margin-bottom:14px; }
+  .start-card h2{
+    font-family:"ZCOOL KuaiLe","Noto Sans SC",sans-serif;
+    font-weight:400; font-size:28px; color:#5a6b8c; letter-spacing:3px; margin-bottom:10px;
+  }
+  .start-card .desc{ font-size:13.5px; line-height:1.8; color:var(--ink-soft); margin-bottom:24px; }
+  .btn-main{
+    display:block; width:100%; padding:14px 0; border:none; border-radius:16px;
+    background:linear-gradient(135deg,#ffb88c,#ff9d6c); color:#fff;
+    font-size:16px; font-weight:700; letter-spacing:2px; cursor:pointer;
+    box-shadow:0 8px 20px rgba(255,157,108,.4);
+    transition:transform .2s, box-shadow .2s;
+    font-family:inherit;
+  }
+  .btn-main:hover{ transform:translateY(-2px); box-shadow:0 12px 26px rgba(255,157,108,.5); }
+  .btn-main:disabled{ opacity:.65; cursor:wait; transform:none; }
+  .btn-ghost{
+    display:block; width:100%; margin-top:12px; padding:12px 0;
+    border:1.5px solid #d7dfea; border-radius:16px; background:transparent;
+    color:var(--ink-soft); font-size:14px; cursor:pointer; letter-spacing:1px;
+    transition:background .2s; font-family:inherit;
+  }
+  .btn-ghost:hover{ background:rgba(215,223,234,.35); }
+  .privacy{
+    margin-top:18px; font-size:11px; color:#9aa7b8; line-height:1.7;
+    display:flex; align-items:center; justify-content:center; gap:5px;
+  }
+  .load-msg{ margin-top:14px; font-size:12px; color:#8395ad; min-height:18px; }
+  .load-msg.err{ color:#e07a5f; }
+
+  /* ===== 手动情绪面板 ===== */
+  .manual-panel{
+    position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(120px);
+    z-index:25; display:flex; gap:10px;
+    background:var(--card-bg); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border:1px solid var(--card-border); border-radius:24px;
+    padding:10px 14px; box-shadow:var(--shadow);
+    transition:transform .5s cubic-bezier(.34,1.4,.64,1), opacity .4s;
+    opacity:0; pointer-events:none;
+  }
+  .manual-panel.show{ transform:translateX(-50%) translateY(0); opacity:1; pointer-events:auto; }
+  .mood-btn{
+    width:56px; height:64px; border:none; border-radius:16px; cursor:pointer;
+    background:transparent; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    transition:background .25s, transform .2s; font-family:inherit;
+  }
+  .mood-btn:hover{ transform:translateY(-3px); }
+  .mood-btn.active{ background:rgba(255,255,255,.95); box-shadow:0 4px 14px rgba(70,90,120,.15); }
+  .mood-btn .e{ font-size:26px; line-height:1; }
+  .mood-btn .t{ font-size:10.5px; color:var(--ink-soft); letter-spacing:1px; }
+
+  /* ===== Toast ===== */
+  .toast{
+    position:fixed; top:86px; left:50%; transform:translateX(-50%) translateY(-16px);
+    z-index:50; background:rgba(70,85,110,.9); color:#fff;
+    font-size:13px; padding:10px 20px; border-radius:999px;
+    opacity:0; pointer-events:none; transition:opacity .35s, transform .35s;
+    max-width:calc(100vw - 40px); text-align:center;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* ===== 隐私角标 ===== */
+  .privacy-badge{
+    position:fixed; left:20px; top:96px; z-index:19;
+    font-size:10.5px; color:rgba(90,107,140,.75);
+    background:rgba(255,255,255,.5); backdrop-filter:blur(8px);
+    padding:5px 12px; border-radius:999px;
+    border:1px solid rgba(255,255,255,.6);
+    display:flex; align-items:center; gap:5px;
+  }
+
+  @media (max-width:640px){
+    .brand h1{ font-size:18px; }
+    .brand p{ display:none; }
+    .pip{ width:132px; right:14px; bottom:100px; }
+    .status-card{ left:14px; bottom:100px; padding:10px 16px; max-width:calc(100vw - 170px); }
+    .status-card .line{ font-size:14px; }
+    .manual-panel{ bottom:16px; gap:4px; padding:8px 10px; }
+    .mood-btn{ width:50px; height:58px; }
+    .topbar{ left:14px; right:14px; }
+    .privacy-badge{ top:82px; left:14px; }
+    .start-card{ padding:30px 26px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="scene"></canvas>
+
+<!-- ===== 顶部 ===== -->
+<div class="topbar">
+  <div class="brand">
+    <h1><span>🌤</span><span>情绪天气</span></h1>
+    <p><span>你的表情，就是这片天空的天气</span></p>
+  </div>
+  <div class="controls">
+    <div class="ctl-wrap">
+      <button class="ctl-btn" id="btnMusic" aria-label="背景音乐开关">🔇</button>
+      <span class="tip">背景音乐</span>
+    </div>
+    <div class="ctl-wrap">
+      <button class="ctl-btn" id="btnManual" aria-label="手动切换情绪">🎛️</button>
+      <span class="tip">手动切换</span>
+    </div>
+    <div class="ctl-wrap">
+      <button class="ctl-btn" id="btnCam" aria-label="摄像头开关">📷</button>
+      <span class="tip">摄像头</span>
+    </div>
+  </div>
+</div>
+
+<div class="privacy-badge"><span>🔒</span><span>所有检测均在本地浏览器完成，不上传任何画面</span></div>
+
+<!-- ===== 状态语句 ===== -->
+<div class="status-card" id="statusCard">
+  <div class="line" id="statusLine">☁️ 天空在等你的表情</div>
+  <div class="sub" id="statusSub">开启摄像头，或手动选择一种心情</div>
+</div>
+
+<!-- ===== 摄像头画中画 ===== -->
+<div class="pip" id="pip">
+  <video id="cam" autoplay playsinline muted></video>
+  <canvas id="pipOverlay"></canvas>
+  <div class="pip-tag"><span class="dot" id="faceDot"></span><span id="pipLabel">本地检测中</span></div>
+</div>
+
+<!-- ===== 手动情绪面板 ===== -->
+<div class="manual-panel" id="manualPanel">
+  <button class="mood-btn" data-w="sunny"><span class="e">😊</span><span class="t">开心</span></button>
+  <button class="mood-btn" data-w="cloudy"><span class="e">😐</span><span class="t">平静</span></button>
+  <button class="mood-btn" data-w="rain"><span class="e">😢</span><span class="t">难过</span></button>
+  <button class="mood-btn" data-w="storm"><span class="e">😠</span><span class="t">生气</span></button>
+  <button class="mood-btn" data-w="snow"><span class="e">😲</span><span class="t">惊讶</span></button>
+</div>
+
+<!-- ===== 启动遮罩 ===== -->
+<div class="overlay" id="overlay">
+  <div class="start-card">
+    <div class="emoji-row">☀️🌧⛈❄️☁️</div>
+    <h2>情绪天气</h2>
+    <p class="desc">
+      <span>打开摄像头，你的表情会实时改变这片天空：<br>
+      微笑放晴 · 难过落雨 · 生气打雷 · 惊讶飘雪</span>
+    </p>
+    <button class="btn-main" id="btnStart">✨ 开启摄像头，让天空读你</button>
+    <button class="btn-ghost" id="btnSkip">先用手动模式逛逛 →</button>
+    <div class="load-msg" id="loadMsg"></div>
+    <p class="privacy"><span>🔒</span><span>表情检测全部在你的浏览器本地运行，<br>任何画面都不会被上传或保存</span></p>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 本地托管的推理库（随页面同域发布；加载失败时 JS 内还有 CDN 兜底） -->
+<script src="assets/tf.min.js"></script>
+<script src="assets/face_mesh/face_mesh.js"></script>
+<script src="assets/face-landmarks-detection.min.js"></script>
+
+<script>
+/* =========================================================
+   情绪天气 · 单文件互动作品
+   - TensorFlow.js MediaPipe FaceMesh 468 关键点
+   - 表情由关键点几何计算（嘴角弧度 / 眉眼间距 / 嘴巴开合 / 眉形倾斜）
+   - Canvas 粒子系统 + 权重混合实现 ≥1s 平滑天气过渡
+   ========================================================= */
+'use strict';
+
+/* ---------- 工具 ---------- */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp = (a,b,t)=>a+(b-a)*t;
+const rand = (a,b)=>a+Math.random()*(b-a);
+function hexRgb(h){ return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]; }
+
+let toastTimer=null;
+function toast(msg, ms=3200){
+  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'), ms);
+}
+
+/* ---------- 天气定义 ---------- */
+const WEATHERS = ['sunny','cloudy','rain','storm','snow'];
+const SKY = {           // 天空渐变 [顶部, 底部]
+  sunny : ['#ffe7c2','#ffb98d'],
+  cloudy: ['#d4dde9','#aebfd4'],
+  rain  : ['#93a7bc','#5f7590'],
+  storm : ['#5d6780','#303750'],
+  snow  : ['#eef2f9','#ccd9ec']
+};
+const SKY_RGB = {};
+for(const w of WEATHERS) SKY_RGB[w]=SKY[w].map(hexRgb);
+
+const STATUS = {
+  sunny : ['你今天心情很好 ☀️','嘴角的弧度，被天空收藏了'],
+  cloudy: ['心情平静如云 ☁️','慢慢来，也很好'],
+  rain  : ['有点难过吗 🌧️','让雨替你哭一会儿，没关系的'],
+  storm : ['心里在打雷 ⛈️','深呼吸——风暴总会过去的'],
+  snow  : ['哇，是惊喜 ❄️','世界为你落了一场雪'],
+  noface: ['没看到你的脸 ☁️','天色慢慢转回多云，等你回来']
+};
+
+/* ---------- 全局状态 ---------- */
+const state = {
+  weather : 'cloudy',        // 当前目标天气
+  weights : { sunny:0, cloudy:1, rain:0, storm:0, snow:0 },  // 混合权重（平滑过渡）
+  mode    : 'idle',          // idle | camera | manual
+  faceSeen: false,
+  lastFaceTs: 0,
+  started : false
+};
+
+function setWeather(w, statusKey){
+  if(state.weather===w && !statusKey) return;
+  state.weather=w;
+  const key = statusKey || w;
+  const card=$('statusCard');
+  card.classList.add('swap');
+  setTimeout(()=>{
+    $('statusLine').textContent = STATUS[key][0];
+    $('statusSub').textContent  = STATUS[key][1];
+    card.classList.remove('swap');
+  }, 350);
+  document.querySelectorAll('.mood-btn').forEach(b=>b.classList.toggle('active', b.dataset.w===w));
+}
+
+/* =========================================================
+   Canvas 场景引擎
+   ========================================================= */
+const cv = $('scene'), ctx = cv.getContext('2d');
+let W=0, H=0, DPR=1;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W*DPR; cv.height = H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+/* ----- 云 ----- */
+const clouds=[];
+function makeCloud(init){
+  const s=rand(.6,1.5);
+  const blobs=[];
+  const n=5+Math.floor(Math.random()*3);
+  for(let i=0;i<n;i++){
+    blobs.push({ dx:(i-(n-1)/2)*38*s+rand(-10,10), dy:rand(-14,10)*s, r:rand(26,44)*s });
+  }
+  return { x: init? rand(-200,W+200) : -260*s, y: rand(H*.05,H*.42), s, v: rand(7,16)*s, blobs };
+}
+for(let i=0;i<6;i++) clouds.push(makeCloud(true));
+
+/* ----- 粒子池 ----- */
+const rainDrops=[], splashes=[], snowFlakes=[], bokeh=[];
+function spawnRain(n){
+  for(let i=0;i<n;i++) rainDrops.push({
+    x:rand(-100,W+100), y:rand(-H*.3,-10),
+    vy:rand(300,520), len:rand(14,26), drift:rand(-15,15)
+  });
+}
+function spawnSnow(n){
+  for(let i=0;i<n;i++) snowFlakes.push({
+    x:rand(-40,W+40), y:rand(-H*.2,-6),
+    r:rand(1.6,4.6), vy:rand(28,72),
+    phase:rand(0,Math.PI*2), freq:rand(.5,1.4), sway:rand(14,42),
+    alpha:rand(.5,.95)
+  });
+}
+function spawnBokeh(n){
+  for(let i=0;i<n;i++) bokeh.push({
+    x:rand(0,W), y:rand(H*.2,H+40),
+    r:rand(4,20), vy:rand(10,30),
+    phase:rand(0,Math.PI*2), alpha:rand(.15,.5)
+  });
+}
+
+/* ----- 闪电 ----- */
+const lightning = { bolts:[], flash:0, nextAt:2.5 };
+function makeBolt(){
+  const x0=rand(W*.15,W*.85), yEnd=rand(H*.45,H*.7);
+  const segs=[]; let x=x0, y=-20;
+  const steps=9+Math.floor(Math.random()*5);
+  for(let i=0;i<=steps;i++){
+    const t=i/steps;
+    segs.push([x, lerp(-20,yEnd,t)]);
+    x += rand(-46,46);
+  }
+  const branches=[];
+  const bn=1+Math.floor(Math.random()*2);
+  for(let b=0;b<bn;b++){
+    const si=2+Math.floor(Math.random()*(steps-4));
+    let [bx,by]=segs[si]; const bs=[[bx,by]];
+    const dir=Math.random()<.5?-1:1;
+    for(let j=0;j<4;j++){ bx+=dir*rand(18,44); by+=rand(24,52); bs.push([bx,by]); }
+    branches.push(bs);
+  }
+  return { segs, branches, life:.38, maxLife:.38 };
+}
+
+/* ----- 主循环 ----- */
+let lastT=performance.now(), elapsed=0;
+function frame(now){
+  const dt=Math.min((now-lastT)/1000, .05); lastT=now; elapsed+=dt;
+  const wts=state.weights;
+
+  /* 权重平滑过渡：指数逼近，约 1.2s 完成 95% 过渡 */
+  const k=1-Math.exp(-dt/0.42);
+  let sum=0;
+  for(const w of WEATHERS){
+    const target = (w===state.weather)?1:0;
+    wts[w]+= (target-wts[w])*k;
+    if(wts[w]<.001) wts[w]=0;
+    sum+=wts[w];
+  }
+  for(const w of WEATHERS) wts[w]/=sum;
+
+  /* 天空：按权重混色 */
+  let top=[0,0,0], bot=[0,0,0];
+  for(const w of WEATHERS){
+    const g=wts[w]; if(!g) continue;
+    for(let i=0;i<3;i++){ top[i]+=SKY_RGB[w][0][i]*g; bot[i]+=SKY_RGB[w][1][i]*g; }
+  }
+  const grad=ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,`rgb(${top.map(Math.round).join(',')})`);
+  grad.addColorStop(1,`rgb(${bot.map(Math.round).join(',')})`);
+  ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+
+  drawSun(wts.sunny);
+  drawClouds(dt);
+  updateRain(dt, wts.rain + wts.storm*.9, wts.storm);
+  updateSnow(dt, wts.snow);
+  updateBokeh(dt, wts.sunny);
+  updateLightning(dt, wts.storm);
+  drawFrost(wts.snow);
+
+  requestAnimationFrame(frame);
+}
+
+/* ----- 太阳 ----- */
+function drawSun(a){
+  if(a<.01) return;
+  const cx=W*.74, cy=H*.26;
+  const pulse=1+Math.sin(elapsed*1.1)*.06;
+  ctx.save(); ctx.globalAlpha=a;
+  /* 光晕 */
+  const glowR=230*pulse;
+  const g=ctx.createRadialGradient(cx,cy,10,cx,cy,glowR);
+  g.addColorStop(0,'rgba(255,244,214,.95)');
+  g.addColorStop(.25,'rgba(255,214,140,.55)');
+  g.addColorStop(.6,'rgba(255,190,120,.18)');
+  g.addColorStop(1,'rgba(255,190,120,0)');
+  ctx.fillStyle=g;
+  ctx.beginPath(); ctx.arc(cx,cy,glowR,0,Math.PI*2); ctx.fill();
+  /* 旋转光线 */
+  ctx.translate(cx,cy); ctx.rotate(elapsed*.05);
+  ctx.fillStyle='rgba(255,236,180,.10)';
+  for(let i=0;i<12;i++){
+    ctx.rotate(Math.PI/6);
+    ctx.beginPath();
+    ctx.moveTo(0,-64); ctx.lineTo(13,-190*pulse); ctx.lineTo(-13,-190*pulse);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.rotate(-elapsed*.05);
+  /* 日轮 */
+  const core=ctx.createRadialGradient(0,0,4,0,0,58);
+  core.addColorStop(0,'#fffbe8'); core.addColorStop(.7,'#ffe9a8'); core.addColorStop(1,'rgba(255,220,150,.0)');
+  ctx.fillStyle=core;
+  ctx.beginPath(); ctx.arc(0,0,58,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+
+/* ----- 云层 ----- */
+function drawClouds(dt){
+  const wts=state.weights;
+  const amt = wts.cloudy*.85 + wts.rain*.9 + wts.storm*.95 + wts.snow*.5 + wts.sunny*.22;
+  if(amt<.02) return;
+  /* 云色：白云 → 乌云 按 storm/rain 权重变暗 */
+  const dark = clamp(wts.storm*1.1 + wts.rain*.55, 0, 1);
+  const r=Math.round(lerp(255,110,dark)), g=Math.round(lerp(255,120,dark)), b=Math.round(lerp(255,140,dark));
+  for(const c of clouds){
+    c.x += c.v*dt;
+    if(c.x-260*c.s > W){ Object.assign(c, makeCloud(false)); }
+    ctx.save();
+    ctx.globalAlpha = amt*.8;
+    ctx.fillStyle=`rgb(${r},${g},${b})`;
+    ctx.beginPath();
+    for(const bl of c.blobs){
+      ctx.moveTo(c.x+bl.dx+bl.r, c.y+bl.dy);
+      ctx.arc(c.x+bl.dx, c.y+bl.dy, bl.r, 0, Math.PI*2);
+    }
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+/* ----- 雨（重力 + 风 + 溅落）----- */
+function updateRain(dt, amt, storminess){
+  const target = Math.round(amt * (W/6));
+  if(rainDrops.length < target) spawnRain(Math.min(target-rainDrops.length, 30));
+  const wind = Math.sin(elapsed*.4)*26 + storminess*40;
+  const gAcc = 760;
+  ctx.save();
+  ctx.lineCap='round';
+  for(let i=rainDrops.length-1;i>=0;i--){
+    const d=rainDrops[i];
+    d.vy=Math.min(d.vy+gAcc*dt, 900);
+    d.y+=d.vy*dt; d.x+=(wind+d.drift)*dt;
+    if(d.y>H-6){
+      if(splashes.length<130) splashes.push({x:d.x,y:H-6,r:1,life:.32,max:.32});
+      if(rainDrops.length>target){ rainDrops.splice(i,1); continue; }
+      d.y=rand(-60,-10); d.x=rand(-100,W+100); d.vy=rand(300,520);
+      continue;
+    }
+    const slant=(wind+d.drift)*.045;
+    ctx.strokeStyle=`rgba(200,220,240,${.28+storminess*.2})`;
+    ctx.lineWidth=1.4;
+    ctx.beginPath();
+    ctx.moveTo(d.x,d.y);
+    ctx.lineTo(d.x-slant*d.len*.5, d.y-d.len);
+    ctx.stroke();
+  }
+  /* 溅落涟漪 */
+  for(let i=splashes.length-1;i>=0;i--){
+    const s=splashes[i]; s.life-=dt;
+    if(s.life<=0){ splashes.splice(i,1); continue; }
+    const t=1-s.life/s.max;
+    ctx.strokeStyle=`rgba(210,228,245,${(1-t)*.5})`;
+    ctx.lineWidth=1.2;
+    ctx.beginPath();
+    ctx.ellipse(s.x, s.y, 2+t*9, (2+t*9)*.32, 0, 0, Math.PI*2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ----- 雪（摇摆飘落）----- */
+function updateSnow(dt, amt){
+  const target=Math.round(amt*(W/9));
+  if(snowFlakes.length<target) spawnSnow(Math.min(target-snowFlakes.length, 12));
+  ctx.save();
+  for(let i=snowFlakes.length-1;i>=0;i--){
+    const f=snowFlakes[i];
+    f.y+=f.vy*dt;
+    f.phase+=f.freq*dt;
+    const x=f.x+Math.sin(f.phase)*f.sway;
+    if(f.y>H+8){
+      if(snowFlakes.length>target){ snowFlakes.splice(i,1); continue; }
+      f.y=rand(-40,-6); f.x=rand(-40,W+40);
+      continue;
+    }
+    ctx.globalAlpha=f.alpha*clamp(amt*1.4,0,1);
+    ctx.fillStyle='#ffffff';
+    ctx.beginPath(); ctx.arc(x,f.y,f.r,0,Math.PI*2); ctx.fill();
+    if(f.r>3.4){
+      ctx.globalAlpha*=.35;
+      ctx.beginPath(); ctx.arc(x,f.y,f.r*2.1,0,Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/* ----- 晴天光斑 ----- */
+function updateBokeh(dt, amt){
+  const target=Math.round(amt*34);
+  if(bokeh.length<target) spawnBokeh(Math.min(target-bokeh.length,4));
+  ctx.save();
+  for(let i=bokeh.length-1;i>=0;i--){
+    const p=bokeh[i];
+    p.y-=p.vy*dt; p.phase+=dt;
+    p.x+=Math.sin(p.phase*.7)*.4;
+    if(p.y<-30){
+      if(bokeh.length>target){ bokeh.splice(i,1); continue; }
+      p.y=H+30; p.x=rand(0,W);
+      continue;
+    }
+    const tw=(Math.sin(p.phase*1.6)+1)/2;
+    const a=p.alpha*(.4+tw*.6)*clamp(amt*1.3,0,1);
+    const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);
+    g.addColorStop(0,`rgba(255,246,214,${a})`);
+    g.addColorStop(1,'rgba(255,246,214,0)');
+    ctx.fillStyle=g;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ----- 闪电与明暗闪烁 ----- */
+function updateLightning(dt, amt){
+  if(amt>.45){
+    lightning.nextAt-=dt;
+    if(lightning.nextAt<=0){
+      lightning.bolts.push(makeBolt());
+      lightning.flash=Math.max(lightning.flash,.75);
+      lightning.nextAt=rand(1.6,4.6);
+    }
+  }
+  /* 环境明暗闪烁 */
+  if(amt>.05){
+    const flick=(Math.sin(elapsed*7.3)*Math.sin(elapsed*3.1)+1)/2;
+    ctx.fillStyle=`rgba(20,24,40,${amt*(.05+flick*.07)})`;
+    ctx.fillRect(0,0,W,H);
+  }
+  /* 闪电本体 */
+  for(let i=lightning.bolts.length-1;i>=0;i--){
+    const b=lightning.bolts[i]; b.life-=dt;
+    if(b.life<=0){ lightning.bolts.splice(i,1); continue; }
+    const t=b.life/b.max;
+    const flicker=(Math.random()<.25)?.4:1;
+    const a=t*flicker;
+    ctx.save();
+    ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.shadowColor='rgba(200,215,255,.9)'; ctx.shadowBlur=22;
+    ctx.strokeStyle=`rgba(240,246,255,${a})`;
+    ctx.lineWidth=3.2;
+    ctx.beginPath();
+    b.segs.forEach(([x,y],j)=> j?ctx.lineTo(x,y):ctx.moveTo(x,y));
+    ctx.stroke();
+    ctx.lineWidth=1.6;
+    ctx.strokeStyle=`rgba(220,230,255,${a*.8})`;
+    for(const br of b.branches){
+      ctx.beginPath();
+      br.forEach(([x,y],j)=> j?ctx.lineTo(x,y):ctx.moveTo(x,y));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  /* 全屏闪光 */
+  if(lightning.flash>0.005){
+    ctx.fillStyle=`rgba(235,242,255,${lightning.flash*.55})`;
+    ctx.fillRect(0,0,W,H);
+    lightning.flash*=Math.exp(-dt*7);
+  }
+}
+
+/* ----- 雪天霜感边缘 ----- */
+function drawFrost(a){
+  if(a<.02) return;
+  const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.32, W/2,H/2, Math.max(W,H)*.75);
+  g.addColorStop(0,'rgba(255,255,255,0)');
+  g.addColorStop(1,`rgba(245,250,255,${a*.55})`);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+}
+
+requestAnimationFrame(frame);
+
+/* =========================================================
+   表情识别（关键点几何）
+   ========================================================= */
+let detector=null, camStream=null, detecting=false, detectBusy=false;
+const video=$('cam'), pipCv=$('pipOverlay'), pipCtx=pipCv.getContext('2d');
+
+/* 关键点索引（MediaPipe FaceMesh 468 点） */
+const IDX = {
+  forehead:10, chin:152, cheekL:234, cheekR:454,
+  mouthL:61, mouthR:291, lipUp:13, lipLow:14,
+  browL:[70,63,105,66,107], browR:[336,296,334,293,300],
+  browInL:107, browOutL:70, browInR:336, browOutR:300,
+  eyeTopL:159, eyeTopR:386, eyeBotL:145, eyeBotR:374
+};
+const dist=(a,b)=>Math.hypot(a.x-b.x, a.y-b.y);
+const avgPt=(k,idxs)=>{
+  let x=0,y=0; for(const i of idxs){ x+=k[i].x; y+=k[i].y; }
+  return {x:x/idxs.length, y:y/idxs.length};
+};
+
+/* 平滑后的几何指标 */
+const M = { cornerLift:0, mouthW:.38, mouthOpen:.02, browEye:.08, browTilt:0, init:false };
+let candidate='cloudy', candidateSince=0;
+
+function computeMetrics(k){
+  const faceH=Math.max(dist(k[IDX.forehead],k[IDX.chin]),1);
+  const faceW=Math.max(dist(k[IDX.cheekL],k[IDX.cheekR]),1);
+  const lipMidY=(k[IDX.lipUp].y+k[IDX.lipLow].y)/2;
+  const cornerY=(k[IDX.mouthL].y+k[IDX.mouthR].y)/2;
+  const raw={
+    /* 嘴角弧度：嘴角高于唇中为正（微笑），低于为负（撇嘴） */
+    cornerLift:(lipMidY-cornerY)/faceH,
+    /* 嘴宽占比：微笑时显著变宽 */
+    mouthW:dist(k[IDX.mouthL],k[IDX.mouthR])/faceW,
+    /* 嘴巴开合度 */
+    mouthOpen:dist(k[IDX.lipUp],k[IDX.lipLow])/faceH,
+    /* 眉眼间距：惊讶变大，愤怒变小 */
+    browEye:((k[IDX.eyeTopL].y-avgPt(k,IDX.browL).y)+(k[IDX.eyeTopR].y-avgPt(k,IDX.browR).y))/2/faceH,
+    /* 眉形倾斜：内眉相对外眉抬高为正（难过八字眉），压低为负（愤怒皱眉） */
+    browTilt:((k[IDX.browOutL].y-k[IDX.browInL].y)+(k[IDX.browOutR].y-k[IDX.browInR].y))/2/faceH
+  };
+  const a = M.init? .3 : 1;
+  for(const key in raw) M[key]=lerp(M[key],raw[key],a);
+  M.init=true;
+}
+
+function classify(){
+  const scores={
+    sunny : clamp(M.cornerLift*42,0,3) + clamp((M.mouthW-.40)*6,0,1.2) - clamp(M.mouthOpen*4,0,1),
+    rain  : clamp(-M.cornerLift*40,0,3) + clamp(M.browTilt*22,0,1.2),
+    storm : clamp((.058-M.browEye)*36,0,2.6) + clamp(-M.browTilt*30,0,1.6) - clamp(M.mouthOpen*6,0,1.5),
+    snow  : clamp((M.mouthOpen-.055)*16,0,2.6) + clamp((M.browEye-.095)*30,0,1.6),
+    cloudy: .55
+  };
+  /* 惊讶须伴随张嘴或明显扬眉，避免误判 */
+  if(M.mouthOpen<.03 && M.browEye<.11) scores.snow=0;
+  /* 开心张嘴大笑也算开心而非惊讶 */
+  if(M.cornerLift>.012 && M.mouthW>.44) scores.snow*=.4;
+  let best='cloudy', bv=-1;
+  for(const w in scores){ if(scores[w]>bv){ bv=scores[w]; best=w; } }
+  return best;
+}
+
+const EMO_LABEL={sunny:'微笑',cloudy:'平静',rain:'难过',storm:'生气',snow:'惊讶'};
+
+async function detectLoop(){
+  if(!detecting) return;
+  if(!detectBusy && video.readyState>=2 && detector){
+    detectBusy=true;
+    try{
+      const faces=await detector.estimateFaces(video,{flipHorizontal:false});
+      const now=performance.now();
+      if(faces.length>0){
+        const k=faces[0].keypoints;
+        state.faceSeen=true; state.lastFaceTs=now;
+        $('faceDot').classList.add('on');
+        computeMetrics(k);
+        const emo=classify();
+        $('pipLabel').textContent='检测到：'+EMO_LABEL[emo];
+        drawPipOverlay(k);
+        /* 候选题需稳定 0.7s 才切换，防抖 */
+        if(emo!==candidate){ candidate=emo; candidateSince=now; }
+        else if(now-candidateSince>700 && state.weather!==emo){ setWeather(emo); }
+      }else{
+        state.faceSeen=false;
+        $('faceDot').classList.remove('on');
+        $('pipLabel').textContent='未检测到人脸';
+        pipCtx.clearRect(0,0,pipCv.width,pipCv.height);
+        M.init=false;
+        if(now-state.lastFaceTs>2500 && state.weather!=='cloudy'){
+          candidate='cloudy'; candidateSince=now;
+          setWeather('cloudy','noface');
+        }
+      }
+    }catch(e){ /* 单帧失败忽略 */ }
+    detectBusy=false;
+  }
+  setTimeout(detectLoop, 90);
+}
+
+/* PiP 上的关键点提示（嘴角/眉/眼，镜像画布已由 CSS 翻转） */
+function drawPipOverlay(k){
+  const vw=video.videoWidth||640, vh=video.videoHeight||480;
+  if(pipCv.width!==vw){ pipCv.width=vw; pipCv.height=vh; }
+  pipCtx.clearRect(0,0,vw,vh);
+  pipCtx.fillStyle='rgba(255,255,255,.85)';
+  const pts=[IDX.mouthL,IDX.mouthR,IDX.lipUp,IDX.lipLow,
+             IDX.browInL,IDX.browOutL,IDX.browInR,IDX.browOutR,
+             IDX.eyeTopL,IDX.eyeTopR];
+  for(const i of pts){
+    pipCtx.beginPath();
+    pipCtx.arc(k[i].x,k[i].y,3.2,0,Math.PI*2);
+    pipCtx.fill();
+  }
+}
+
+/* =========================================================
+   模型与摄像头
+   ========================================================= */
+function loadScript(src){
+  return new Promise((res,rej)=>{
+    const s=document.createElement('script');
+    s.src=src; s.onload=res; s.onerror=()=>rej(new Error('load fail: '+src));
+    document.head.appendChild(s);
+  });
+}
+async function loadScriptFallback(urls){
+  let err;
+  for(const u of urls){ try{ await loadScript(u); return; }catch(e){ err=e; } }
+  throw err;
+}
+/* 诊断桥：把加载状态写进 DOM 属性（沙箱环境下 window 可能被隔离，DOM 始终共享） */
+function dbg(extra){
+  try{
+    document.body.setAttribute('data-ew-debug', JSON.stringify(Object.assign({
+      tf: typeof window.tf, fld: typeof window.faceLandmarksDetection,
+      fm: typeof window.FaceMesh, detector: !!detector, ts: Date.now()
+    }, extra||{})));
+  }catch(e){}
+}
+async function loadModel(msgEl){
+  /* 1) 推理库：优先用已随页面托管的本地文件（静态 script 标签），缺失时走 CDN 兜底 */
+  dbg({stage:'lib-check'});
+  if(!window.tf){
+    msgEl.textContent='正在加载 TensorFlow.js…';
+    await loadScriptFallback([
+      'https://cdnjs.cloudflare.com/ajax/libs/tensorflow/4.22.0/tf.min.js',
+      'https://registry.npmmirror.com/@tensorflow/tfjs/4.22.0/files/dist/tf.min.js',
+      'https://fastly.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js'
+    ]);
+  }
+  dbg({stage:'tf-ok'});
+  if(!window.faceLandmarksDetection){
+    msgEl.textContent='正在加载面部关键点库…';
+    await loadScriptFallback([
+      'assets/face-landmarks-detection.min.js',
+      'https://registry.npmmirror.com/@tensorflow-models/face-landmarks-detection/1.0.6/files/dist/face-landmarks-detection.min.js',
+      'https://fastly.jsdelivr.net/npm/@tensorflow-models/face-landmarks-detection@1.0.6/dist/face-landmarks-detection.min.js'
+    ]);
+  }
+  dbg({stage:'fld-ok'});
+  /* 2) FaceMesh 模型：优先同域 assets（发布时已打包，国内访问最快），失败再走镜像 */
+  const create = solutionPath => faceLandmarksDetection.createDetector(
+    faceLandmarksDetection.SupportedModels.MediaPipeFaceMesh,
+    { runtime:'mediapipe', maxFaces:1, refineLandmarks:false, solutionPath }
+  );
+  const localSolution = new URL('assets/face_mesh/', document.baseURI).href;
+  msgEl.textContent='正在初始化面部关键点模型…';
+  dbg({stage:'create-local', path:localSolution});
+  try{
+    detector = await create(localSolution);
+  }catch(e1){
+    console.warn('本地模型加载失败，切换到镜像源：', e1);
+    dbg({stage:'local-fail', err:String(e1&&e1.message||e1)});
+    msgEl.textContent='本地模型不可用，正在尝试备用源…';
+    try{
+      detector = await create('https://registry.npmmirror.com/@mediapipe/face_mesh/0.4.1633559619/files');
+    }catch(e2){
+      dbg({stage:'mirror-fail', err:String(e2&&e2.message||e2)});
+      throw new Error('模型初始化失败：'+(e2&&e2.message||e2));
+    }
+  }
+  dbg({stage:'model-ok'});
+}
+/* 模型单例 Promise：页面加载后后台预载，点摄像头时直接复用 */
+let modelPromise=null;
+function ensureModel(){
+  if(!modelPromise){
+    modelPromise = loadModel($('loadMsg')).catch(e=>{ modelPromise=null; throw e; });
+  }
+  return modelPromise;
+}
+
+async function startCamera(fromOverlay){
+  const msgEl=$('loadMsg');
+  const btn=$('btnStart');
+  try{
+    if(fromOverlay){ btn.disabled=true; btn.textContent='正在请求摄像头权限…'; }
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video:{ width:{ideal:640}, height:{ideal:480}, facingMode:'user' }, audio:false
+    });
+    video.srcObject=camStream;
+    await new Promise(r=>{ video.onloadedmetadata=()=>{ video.play(); r(); }; });
+    $('pip').classList.add('show');
+    $('btnCam').classList.add('active');
+    state.mode='camera';
+    hideOverlay();
+    $('manualPanel').classList.remove('show');
+
+    if(!detector){
+      toast('正在加载表情模型，先看看多云的天空吧 ☁️');
+      try{
+        await ensureModel();
+      }catch(e){
+        console.error('模型加载失败：', e);
+        dbg({stage:'ensure-fail', err:String(e&&e.message||e)});
+        toast('模型加载失败（'+(e&&e.message||'网络原因')+'），已切换到手动模式 🎛️', 5000);
+        enterManual();
+        stopCamera(false);
+        return;
+      }
+    }
+    detecting=true; state.lastFaceTs=performance.now();
+    detectLoop();
+    toast('天空开始读你的表情了，试试微笑 😊');
+  }catch(err){
+    if(fromOverlay){ btn.disabled=false; btn.textContent='✨ 开启摄像头，让天空读你'; }
+    const denied = err && (err.name==='NotAllowedError'||err.name==='PermissionDeniedError');
+    if(denied){
+      msgEl.textContent='';
+      toast('摄像头未授权，已切换到手动模式——点表情也能换天气 🎛️', 4200);
+    }else{
+      msgEl.textContent='';
+      toast('摄像头打开失败（'+(err&&err.name||'未知原因')+'），已切换到手动模式', 4200);
+    }
+    hideOverlay();
+    enterManual();
+  }finally{
+    if(fromOverlay){ btn.disabled=false; btn.textContent='✨ 开启摄像头，让天空读你'; }
+    msgEl.textContent=''; msgEl.classList.remove('err');
+  }
+}
+
+function stopCamera(backToCloudy=true){
+  detecting=false;
+  if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+  video.srcObject=null;
+  $('pip').classList.remove('show');
+  $('btnCam').classList.remove('active');
+  state.faceSeen=false;
+  if(backToCloudy){ state.mode='manual'; setWeather('cloudy'); }
+}
+
+function enterManual(){
+  state.mode='manual';
+  $('manualPanel').classList.add('show');
+  $('btnManual').classList.add('active');
+  setWeather(state.weather);
+}
+function hideOverlay(){ $('overlay').classList.add('hide'); state.started=true; }
+
+/* =========================================================
+   背景音乐（WebAudio 本地合成的治愈系氛围垫音）
+   ========================================================= */
+const music={ ctx:null, master:null, on:false, timer:null, nodes:[] };
+const CHORDS=[
+  [261.63,329.63,392.00,493.88],  // Cmaj7
+  [220.00,261.63,329.63,415.30],  // Am(add♭?)→柔和
+  [174.61,220.00,261.63,349.23],  // Fmaj
+  [196.00,246.94,293.66,392.00]   // G
+];
+let chordIdx=0;
+function playChord(){
+  if(!music.on) return;
+  const ac=music.ctx, t=ac.currentTime;
+  const notes=CHORDS[chordIdx%CHORDS.length]; chordIdx++;
+  notes.forEach((f,i)=>{
+    const o=ac.createOscillator(), g=ac.createGain(), fl=ac.createBiquadFilter();
+    o.type= i===0?'sine':'triangle';
+    o.frequency.value=f/2;
+    o.detune.value=rand(-6,6);
+    fl.type='lowpass'; fl.frequency.value=900; fl.Q.value=.4;
+    const peak=.05/(i*.6+1);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(peak, t+2.2);
+    g.gain.setValueAtTime(peak, t+5.2);
+    g.gain.linearRampToValueAtTime(0, t+8.4);
+    o.connect(fl); fl.connect(g); g.connect(music.master);
+    o.start(t); o.stop(t+8.6);
+  });
+  /* 偶尔一颗铃音 */
+  if(Math.random()<.65){
+    const f=notes[Math.floor(rand(1,4))]*2;
+    const o=ac.createOscillator(), g=ac.createGain();
+    o.type='sine'; o.frequency.value=f;
+    const st=t+rand(1,5);
+    g.gain.setValueAtTime(0,st);
+    g.gain.linearRampToValueAtTime(.045,st+.04);
+    g.gain.exponentialRampToValueAtTime(.0001,st+2.4);
+    o.connect(g); g.connect(music.master);
+    o.start(st); o.stop(st+2.6);
+  }
+}
+function toggleMusic(){
+  if(!music.ctx){
+    music.ctx=new (window.AudioContext||window.webkitAudioContext)();
+    music.master=music.ctx.createGain();
+    music.master.gain.value=0;
+    music.master.connect(music.ctx.destination);
+  }
+  if(music.ctx.state==='suspended') music.ctx.resume();
+  music.on=!music.on;
+  const btn=$('btnMusic');
+  if(music.on){
+    btn.textContent='🎵'; btn.classList.add('active');
+    music.master.gain.cancelScheduledValues(music.ctx.currentTime);
+    music.master.gain.linearRampToValueAtTime(.9, music.ctx.currentTime+1.2);
+    playChord();
+    music.timer=setInterval(playChord, 7000);
+    toast('治愈系背景音已开启 🎵');
+  }else{
+    btn.textContent='🔇'; btn.classList.remove('active');
+    music.master.gain.cancelScheduledValues(music.ctx.currentTime);
+    music.master.gain.linearRampToValueAtTime(0, music.ctx.currentTime+.8);
+    clearInterval(music.timer);
+  }
+}
+
+/* =========================================================
+   UI 绑定
+   ========================================================= */
+$('btnStart').addEventListener('click', ()=>startCamera(true));
+$('btnSkip').addEventListener('click', ()=>{ hideOverlay(); enterManual(); toast('点击下方表情按钮，手动切换天气 🎛️'); });
+$('btnMusic').addEventListener('click', toggleMusic);
+$('btnCam').addEventListener('click', ()=>{
+  if(state.mode==='camera'){ stopCamera(); enterManual(); toast('摄像头已关闭，画面不会被保留'); }
+  else startCamera(state.started?false:true);
+});
+$('btnManual').addEventListener('click', ()=>{
+  const p=$('manualPanel');
+  if(p.classList.contains('show') && state.mode==='camera'){
+    p.classList.remove('show'); $('btnManual').classList.remove('active');
+  }else{
+    if(state.mode==='camera'){ stopCamera(); toast('已进入手动模式，摄像头已关闭'); }
+    enterManual();
+  }
+});
+document.querySelectorAll('.mood-btn').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    if(state.mode==='camera'){ stopCamera(false); state.mode='manual'; toast('手动模式：摄像头已暂停'); }
+    setWeather(b.dataset.w);
+  });
+});
+
+/* ===== 后台预载模型：点摄像头时即刻可用，也便于提前发现加载问题 ===== */
+dbg({stage:'boot'});
+setTimeout(()=>{
+  ensureModel().then(()=>{
+    const m=$('loadMsg');
+    if(m && !state.started){ m.textContent='表情模型已就绪 ✓'; setTimeout(()=>{ if(!state.started) m.textContent=''; }, 2500); }
+  }).catch(e=>{ console.warn('后台模型预载失败（点摄像头时会重试）：', e); });
+}, 1200);
+</script>
+</body>
+</html>

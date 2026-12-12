@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>手势烟花 · Gesture Fireworks</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; }
+  body {
+    background: radial-gradient(ellipse at 50% 120%, #0b1533 0%, #060a1c 45%, #02040c 100%);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif;
+    color: #dfe8ff;
+    -webkit-user-select: none; user-select: none;
+    touch-action: none;
+  }
+  #stage { position: absolute; inset: 0; }
+  #cam {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; transform: scaleX(-1);
+    opacity: 0.3; filter: saturate(0.7) brightness(0.9);
+    display: none;
+  }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #cityCanvas { z-index: 2; }
+  #fxCanvas   { z-index: 3; }
+  #uiCanvas   { z-index: 4; }
+
+  /* ===== 顶部 HUD ===== */
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; pointer-events: none;
+  }
+  .hud-left, .hud-right { display: flex; align-items: center; gap: 10px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(10, 16, 40, 0.62); border: 1px solid rgba(120, 160, 255, 0.22);
+    backdrop-filter: blur(8px); border-radius: 999px;
+    padding: 7px 14px; font-size: 13px; letter-spacing: 0.5px;
+  }
+  #count {
+    font-size: 17px; font-weight: 700; color: #ffd76a;
+    text-shadow: 0 0 14px rgba(255, 190, 60, 0.75);
+    font-variant-numeric: tabular-nums;
+  }
+  #muteBtn {
+    pointer-events: auto; cursor: pointer; font-size: 16px;
+    background: rgba(10, 16, 40, 0.62); border: 1px solid rgba(120, 160, 255, 0.22);
+    border-radius: 999px; padding: 7px 13px; color: #dfe8ff;
+    transition: transform .15s, background .15s;
+  }
+  #muteBtn:hover { background: rgba(40, 60, 130, 0.7); transform: scale(1.06); }
+  #privacy { font-size: 11px; color: #8fa3d9; }
+  #modeBadge { color: #9fe8ff; }
+
+  /* ===== 提示条 ===== */
+  #hint {
+    position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%);
+    z-index: 10; padding: 10px 22px; border-radius: 999px;
+    background: rgba(20, 14, 4, 0.72); border: 1px solid rgba(255, 200, 90, 0.45);
+    color: #ffe2a0; font-size: 15px; letter-spacing: 1px;
+    box-shadow: 0 0 24px rgba(255, 170, 40, 0.25);
+    opacity: 0; transition: opacity .4s; pointer-events: none; white-space: nowrap;
+  }
+  #hint.show { opacity: 1; }
+  #tips {
+    position: absolute; left: 16px; bottom: 12px; z-index: 10;
+    font-size: 12px; color: #7e91c7; line-height: 1.8; pointer-events: none;
+    text-shadow: 0 1px 4px #000;
+  }
+
+  /* ===== 开始遮罩 ===== */
+  #overlay {
+    position: absolute; inset: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(2, 4, 12, 0.78); backdrop-filter: blur(10px);
+    transition: opacity .5s;
+  }
+  #overlay.hide { opacity: 0; pointer-events: none; }
+  .panel {
+    max-width: 520px; width: calc(100% - 48px); text-align: center;
+    padding: 40px 34px 34px; border-radius: 22px;
+    background: linear-gradient(160deg, rgba(22, 32, 74, 0.85), rgba(8, 12, 32, 0.9));
+    border: 1px solid rgba(130, 165, 255, 0.25);
+    box-shadow: 0 0 60px rgba(70, 110, 255, 0.18), inset 0 0 40px rgba(80, 120, 255, 0.05);
+  }
+  .panel h1 {
+    font-size: 34px; letter-spacing: 6px; margin-bottom: 6px;
+    background: linear-gradient(90deg, #ffd76a, #ff7ad9, #6ee7ff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 18px rgba(255, 160, 90, 0.35));
+  }
+  .panel .sub { font-size: 13px; color: #93a7dd; margin-bottom: 26px; letter-spacing: 2px; }
+  .gestures { display: flex; justify-content: center; gap: 14px; margin-bottom: 26px; }
+  .g-item {
+    flex: 1; max-width: 140px; padding: 14px 8px; border-radius: 14px;
+    background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(140, 170, 255, 0.16);
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+  }
+  .g-item .emoji { font-size: 32px; filter: drop-shadow(0 0 10px rgba(140, 180, 255, 0.6)); }
+  .g-item .g-name { font-size: 13px; font-weight: 600; color: #cfe0ff; }
+  .g-item .g-desc { font-size: 11px; color: #8296cc; line-height: 1.5; }
+  .btn {
+    display: block; width: 100%; padding: 14px; margin-top: 12px;
+    border: none; border-radius: 14px; font-size: 16px; font-weight: 700;
+    letter-spacing: 2px; cursor: pointer; transition: transform .15s, box-shadow .15s;
+    font-family: inherit;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn-primary {
+    color: #1a1206; background: linear-gradient(90deg, #ffcf5e, #ff9d4d);
+    box-shadow: 0 4px 26px rgba(255, 170, 60, 0.4);
+  }
+  .btn-ghost {
+    color: #a9bce8; background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(140, 170, 255, 0.25); font-weight: 500; font-size: 14px;
+  }
+  .privacy-note { margin-top: 18px; font-size: 12px; color: #6f83b8; line-height: 1.7; }
+  .privacy-note b { color: #8fe3b0; font-weight: 600; }
+  #loadState { margin-top: 14px; font-size: 13px; color: #ffd76a; min-height: 18px; }
+  .spin {
+    display: inline-block; width: 12px; height: 12px; margin-right: 6px;
+    border: 2px solid rgba(255, 215, 106, 0.3); border-top-color: #ffd76a;
+    border-radius: 50%; animation: sp 0.8s linear infinite; vertical-align: -1px;
+  }
+  @keyframes sp { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="cam" autoplay playsinline muted></video>
+  <canvas id="cityCanvas"></canvas>
+  <canvas id="fxCanvas"></canvas>
+  <canvas id="uiCanvas"></canvas>
+
+  <div id="hud">
+    <div class="hud-left">
+      <div class="badge"><span>🎆</span><span id="count">0</span><span style="color:#8fa3d9">发</span></div>
+      <div class="badge" id="modeBadge"><span>待启动</span></div>
+    </div>
+    <div class="hud-right">
+      <div class="badge" id="privacy"><span>🔒 本地实时处理 · 画面不上传</span></div>
+      <button id="muteBtn" title="静音切换"><span id="muteIcon">🔊</span></button>
+    </div>
+  </div>
+
+  <div id="hint"></div>
+  <div id="tips"></div>
+
+  <div id="overlay">
+    <div class="panel">
+      <h1>手势烟花</h1>
+      <div class="sub">GESTURE FIREWORKS · 用双手点亮夜空</div>
+      <div class="gestures">
+        <div class="g-item"><span class="emoji">✊</span><span class="g-name">握拳蓄力</span><span class="g-desc">能量球在拳心<br>越握越大</span></div>
+        <div class="g-item"><span class="emoji">🖐</span><span class="g-name">张开引爆</span><span class="g-desc">张得越开<br>烟花越盛大</span></div>
+        <div class="g-item"><span class="emoji">👍</span><span class="g-name">庆典模式</span><span class="g-desc">全屏烟花<br>十发连射</span></div>
+      </div>
+      <button class="btn btn-primary" id="startCam"><span>📷 开启摄像头开始</span></button>
+      <button class="btn btn-ghost" id="startMouse"><span>🖱 不用摄像头，鼠标/触屏模式</span></button>
+      <div id="loadState"></div>
+      <div class="privacy-note"><b>🔒 隐私说明：</b>手部识别在你的浏览器内实时完成，<br>摄像头画面不会被录制、存储或上传到任何服务器。</div>
+    </div>
+  </div>
+</div>
+
+<script src="mediapipe/hands.js" onerror="window.__mpFail=true"></script>
+<script>
+'use strict';
+/* ================================================================
+   手势烟花 —— 单文件互动作品
+   MediaPipe Hands 21 关键点 + Canvas 粒子烟花 + Web Audio 合成音效
+   ================================================================ */
+
+// ---------- 基础 ----------
+const $ = id => document.getElementById(id);
+const video = $('cam'), cityC = $('cityCanvas'), fxC = $('fxCanvas'), uiC = $('uiCanvas');
+const cityX = cityC.getContext('2d'), fxX = fxC.getContext('2d'), uiX = uiC.getContext('2d');
+let W = 0, H = 0;
+let mode = 'idle';            // idle | camera | mouse
+let fireCount = 0;
+let hands = null, camStream = null, detecting = false, lastDetect = 0;
+let lastHandSeen = 0, frameLuma = 128, lastLumaCheck = 0;
+const lumaC = document.createElement('canvas'); lumaC.width = 32; lumaC.height = 24;
+const lumaX = lumaC.getContext('2d', { willReadFrequently: true });
+
+function resize() {
+  W = window.innerWidth; H = window.innerHeight;
+  [cityC, fxC, uiC].forEach(c => { c.width = W; c.height = H; });
+  drawCity();
+}
+window.addEventListener('resize', resize);
+
+// ---------- 夜空 & 城市剪影 ----------
+function drawCity() {
+  cityX.clearRect(0, 0, W, H);
+  // 星星
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 140; i++) {
+    const x = rnd() * W, y = rnd() * H * 0.7, r = rnd() * 1.2 + 0.2;
+    cityX.fillStyle = `rgba(200,220,255,${0.15 + rnd() * 0.5})`;
+    cityX.beginPath(); cityX.arc(x, y, r, 0, 7); cityX.fill();
+  }
+  // 月亮
+  const mx = W * 0.82, my = H * 0.16;
+  const mg = cityX.createRadialGradient(mx, my, 4, mx, my, 60);
+  mg.addColorStop(0, 'rgba(255,250,225,0.9)'); mg.addColorStop(0.25, 'rgba(255,245,210,0.25)'); mg.addColorStop(1, 'rgba(255,245,210,0)');
+  cityX.fillStyle = mg; cityX.beginPath(); cityX.arc(mx, my, 60, 0, 7); cityX.fill();
+  cityX.fillStyle = '#f5eed8'; cityX.beginPath(); cityX.arc(mx, my, 14, 0, 7); cityX.fill();
+  // 远近两层楼群
+  const layers = [
+    { base: H, hMin: H * 0.06, hMax: H * 0.16, col: '#0a1024', win: 0.10 },
+    { base: H, hMin: H * 0.04, hMax: H * 0.22, col: '#04060f', win: 0.22 }
+  ];
+  layers.forEach((L, li) => {
+    let x = -10;
+    while (x < W + 10) {
+      const bw = 26 + rnd() * 70, bh = L.hMin + rnd() * (L.hMax - L.hMin);
+      const top = L.base - bh;
+      cityX.fillStyle = L.col;
+      cityX.fillRect(x, top, bw, bh);
+      if (rnd() < 0.3) { // 天线
+        cityX.fillRect(x + bw / 2 - 1, top - 12 - rnd() * 14, 2, 26);
+        if (li === 1) { cityX.fillStyle = 'rgba(255,80,80,0.8)'; cityX.fillRect(x + bw / 2 - 1.5, top - 13 - rnd() * 10, 3, 3); }
+      }
+      if (li === 1) { // 亮窗
+        for (let wy = top + 6; wy < L.base - 8; wy += 9) {
+          for (let wx = x + 4; wx < x + bw - 5; wx += 8) {
+            if (rnd() < L.win) {
+              cityX.fillStyle = `rgba(255,${180 + (rnd() * 50 | 0)},90,${0.35 + rnd() * 0.5})`;
+              cityX.fillRect(wx, wy, 3, 4);
+            }
+          }
+        }
+      }
+      x += bw + rnd() * 8;
+    }
+  });
+  // 地面光晕
+  const gg = cityX.createLinearGradient(0, H - 30, 0, H);
+  gg.addColorStop(0, 'rgba(255,150,60,0)'); gg.addColorStop(1, 'rgba(255,150,60,0.10)');
+  cityX.fillStyle = gg; cityX.fillRect(0, H - 30, W, 30);
+}
+
+// ---------- Web Audio 合成音效 ----------
+let AC = null, master = null, muted = false, noiseBuf = null;
+function initAudio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  master = AC.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(AC.destination);
+  noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+$('muteBtn').addEventListener('click', () => {
+  muted = !muted;
+  $('muteIcon').textContent = muted ? '🔇' : '🔊';
+  if (master) master.gain.setTargetAtTime(muted ? 0 : 0.9, AC.currentTime, 0.02);
+});
+function noiseSrc() { const s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true; return s; }
+// 蓄力音：随能量升高的嗡鸣
+function makeChargeSound() {
+  if (!AC) return null;
+  const osc = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
+  osc.type = 'sawtooth'; osc.frequency.value = 60;
+  f.type = 'lowpass'; f.frequency.value = 500; f.Q.value = 6;
+  g.gain.value = 0;
+  osc.connect(f); f.connect(g); g.connect(master); osc.start();
+  g.gain.setTargetAtTime(0.045, AC.currentTime, 0.1);
+  return {
+    set(c) {
+      osc.frequency.setTargetAtTime(60 + c * 260, AC.currentTime, 0.05);
+      f.frequency.setTargetAtTime(400 + c * 1800, AC.currentTime, 0.05);
+      g.gain.setTargetAtTime(0.04 + c * 0.05, AC.currentTime, 0.08);
+    },
+    stop() {
+      g.gain.setTargetAtTime(0, AC.currentTime, 0.03);
+      setTimeout(() => { try { osc.stop(); } catch (e) {} }, 250);
+    }
+  };
+}
+// 爆炸：噪声轰鸣 + 低频冲击 + 随机噼啪
+function boomSound(power) {
+  if (!AC || muted) return;
+  const t = AC.currentTime;
+  const n = noiseSrc(), f = AC.createBiquadFilter(), g = AC.createGain();
+  f.type = 'lowpass'; f.frequency.setValueAtTime(900 + 2600 * power, t);
+  f.frequency.exponentialRampToValueAtTime(120, t + 0.6);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.5 * (0.4 + power * 0.6), t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.65 + power * 0.35);
+  n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + 1.2);
+  const o = AC.createOscillator(), og = AC.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(150, t);
+  o.frequency.exponentialRampToValueAtTime(42, t + 0.35);
+  og.gain.setValueAtTime(0.5 * power + 0.15, t);
+  og.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+  o.connect(og); og.connect(master); o.start(t); o.stop(t + 0.45);
+  for (let i = 0; i < 10; i++) { // 噼啪余音
+    const ct = t + 0.12 + Math.random() * 0.55;
+    const cn = noiseSrc(), cf = AC.createBiquadFilter(), cg = AC.createGain();
+    cf.type = 'highpass'; cf.frequency.value = 2500 + Math.random() * 3000;
+    cg.gain.setValueAtTime(0.07 * power + 0.02, ct);
+    cg.gain.exponentialRampToValueAtTime(0.001, ct + 0.04);
+    cn.connect(cf); cf.connect(cg); cg.connect(master); cn.start(ct); cn.stop(ct + 0.05);
+  }
+}
+function whooshSound() {
+  if (!AC || muted) return;
+  const t = AC.currentTime;
+  const n = noiseSrc(), f = AC.createBiquadFilter(), g = AC.createGain();
+  f.type = 'bandpass'; f.Q.value = 3;
+  f.frequency.setValueAtTime(600, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.7);
+  g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.75);
+  n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + 0.8);
+}
+
+// ---------- 烟花粒子系统 ----------
+const PALETTES = [
+  { name: '金橙', hues: [32, 45, 52] },
+  { name: '青蓝', hues: [185, 200, 215] },
+  { name: '粉紫', hues: [295, 315, 330] }
+];
+let particles = [], rockets = [], flashes = [], screenFlash = 0;
+const MAX_PARTICLES = 4200;
+
+function explode(x, y, power, spread) {
+  power = Math.max(0.2, Math.min(1, power));
+  spread = Math.max(0, Math.min(1, spread));
+  const count = Math.round(100 + 200 * (power * 0.55 + spread * 0.45));
+  // 随机主色系 + 互补色点缀；张得越开混色越多
+  const baseIdx = Math.random() * 3 | 0;
+  const nPal = 1 + Math.min(2, Math.floor(spread * 2.4 + power * 0.8));
+  const chosen = [PALETTES[baseIdx]];
+  for (let i = 1; i < nPal; i++) chosen.push(PALETTES[(baseIdx + i) % 3]);
+  const compHue = (PALETTES[baseIdx].hues[0] + 180) % 360; // 互补色
+  const ring = Math.random() < 0.35; // 环形弹型
+  const speedBase = (2.2 + power * 5.2) * (0.8 + spread * 0.5);
+  for (let i = 0; i < count; i++) {
+    if (particles.length >= MAX_PARTICLES) particles.shift();
+    const a = Math.random() * Math.PI * 2;
+    const sp = ring ? speedBase * (0.92 + Math.random() * 0.12)
+                    : speedBase * Math.pow(Math.random(), 0.55);
+    let hue;
+    if (Math.random() < 0.16) hue = compHue + (Math.random() * 20 - 10);
+    else { const p = chosen[Math.random() * chosen.length | 0]; hue = p.hues[Math.random() * p.hues.length | 0] + (Math.random() * 12 - 6); }
+    particles.push({
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.96,
+      life: 1, decay: 0.007 + Math.random() * 0.013,
+      hue, light: 55 + Math.random() * 18,
+      size: 1.4 + Math.random() * 2.2, tw: Math.random() * 10
+    });
+  }
+  flashes.push({ x, y, r: 60 + power * 160, a: 0.9 });
+  screenFlash = Math.min(1, screenFlash + 0.45 + power * 0.4);
+  boomSound(power);
+  fireCount++; $('count').textContent = fireCount;
+}
+
+function launchRocket() {
+  const x = W * (0.12 + Math.random() * 0.76);
+  rockets.push({
+    x, y: H + 8, vx: (Math.random() - 0.5) * 1.2,
+    vy: -(H * 0.0125 + Math.random() * H * 0.003),
+    targetY: H * (0.14 + Math.random() * 0.34),
+    power: 0.6 + Math.random() * 0.4
+  });
+  whooshSound();
+}
+let celebrating = false;
+function celebration() {
+  if (celebrating) return;
+  celebrating = true;
+  showHint('👍 庆典模式！十发连射！', 2200);
+  for (let i = 0; i < 10; i++) setTimeout(launchRocket, i * 230 + Math.random() * 120);
+  setTimeout(() => { celebrating = false; }, 3600);
+}
+
+let lastT = performance.now();
+function render(now) {
+  const dt = Math.min(50, now - lastT) / 16.67; lastT = now;
+  // —— 拖尾残影：淡化上一帧（保持画布透明）——
+  fxX.globalCompositeOperation = 'destination-out';
+  fxX.fillStyle = 'rgba(0,0,0,0.16)';
+  fxX.fillRect(0, 0, W, H);
+  fxX.globalCompositeOperation = 'lighter';
+  // 上升的庆典火箭
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const r = rockets[i];
+    r.x += r.vx * dt; r.y += r.vy * dt; r.vy += 0.045 * dt;
+    fxX.fillStyle = 'rgba(255,220,150,0.9)';
+    fxX.beginPath(); fxX.arc(r.x, r.y, 2.2, 0, 7); fxX.fill();
+    fxX.fillStyle = 'rgba(255,160,60,0.4)';
+    fxX.beginPath(); fxX.arc(r.x + (Math.random() - .5) * 3, r.y + 8, 1.4, 0, 7); fxX.fill();
+    if (r.y <= r.targetY || r.vy > -1.5) {
+      explode(r.x, r.y, r.power, 0.4 + Math.random() * 0.6);
+      rockets.splice(i, 1);
+    }
+  }
+  // 烟花粒子：重力 + 空气阻力 + 闪烁衰减
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.vx *= Math.pow(0.985, dt); p.vy = p.vy * Math.pow(0.985, dt) + 0.055 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.life -= p.decay * dt;
+    if (p.life <= 0 || p.y > H + 20) { particles.splice(i, 1); continue; }
+    let a = p.life;
+    if (p.life < 0.55) a *= 0.45 + 0.55 * Math.abs(Math.sin(now * 0.02 + p.tw * 7)); // 末段闪烁
+    fxX.fillStyle = `hsla(${p.hue},100%,${p.light}%,${a})`;
+    fxX.beginPath(); fxX.arc(p.x, p.y, p.size * (0.5 + p.life * 0.5), 0, 7); fxX.fill();
+    if (p.life > 0.7) { // 高亮期光晕
+      fxX.fillStyle = `hsla(${p.hue},100%,75%,${a * 0.16})`;
+      fxX.beginPath(); fxX.arc(p.x, p.y, p.size * 3.2, 0, 7); fxX.fill();
+    }
+  }
+  fxX.globalCompositeOperation = 'source-over';
+
+  // —— UI 层：闪光 / 骨架 / 能量球（每帧清空）——
+  uiX.clearRect(0, 0, W, H);
+  if (screenFlash > 0.02) {
+    uiX.fillStyle = `rgba(255,255,255,${screenFlash * 0.28})`;
+    uiX.fillRect(0, 0, W, H);
+    screenFlash *= Math.pow(0.86, dt);
+  }
+  for (let i = flashes.length - 1; i >= 0; i--) {
+    const f = flashes[i];
+    const g = uiX.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+    g.addColorStop(0, `rgba(255,255,255,${f.a})`);
+    g.addColorStop(0.4, `rgba(255,240,210,${f.a * 0.4})`);
+    g.addColorStop(1, 'rgba(255,240,210,0)');
+    uiX.fillStyle = g; uiX.beginPath(); uiX.arc(f.x, f.y, f.r, 0, 7); uiX.fill();
+    f.a *= Math.pow(0.82, dt); f.r += 3 * dt;
+    if (f.a < 0.03) flashes.splice(i, 1);
+  }
+  if (mode === 'camera') drawHands(now, dt);
+  if (mode === 'mouse') drawMouseCharge(now);
+  requestAnimationFrame(render);
+}
+
+// ---------- 手部骨架 & 能量球 ----------
+const CONN = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+              [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const TIPS = [4, 8, 12, 16, 20];
+const HAND_COLOR = { Left: { h: 185, css: '#5ce1ff' }, Right: { h: 315, css: '#ff7ad9' } };
+
+function drawSkeleton(pts, col) {
+  uiX.save();
+  uiX.shadowColor = col.css; uiX.shadowBlur = 14;
+  uiX.strokeStyle = col.css; uiX.lineWidth = 2.2; uiX.globalAlpha = 0.85;
+  uiX.beginPath();
+  CONN.forEach(([a, b]) => { uiX.moveTo(pts[a].x, pts[a].y); uiX.lineTo(pts[b].x, pts[b].y); });
+  uiX.stroke();
+  uiX.globalAlpha = 1;
+  pts.forEach((p, i) => {
+    const tip = TIPS.includes(i);
+    uiX.fillStyle = tip ? '#ffffff' : col.css;
+    uiX.shadowBlur = tip ? 22 : 8;
+    uiX.beginPath(); uiX.arc(p.x, p.y, tip ? 4.5 : 2.4, 0, 7); uiX.fill();
+    if (tip) {
+      uiX.fillStyle = `hsla(${col.h},100%,70%,0.25)`;
+      uiX.beginPath(); uiX.arc(p.x, p.y, 10, 0, 7); uiX.fill();
+    }
+  });
+  uiX.restore();
+}
+function drawEnergyBall(x, y, charge, col, now) {
+  const r = 12 + charge * 46 + Math.sin(now * 0.012) * 3 * charge;
+  uiX.save();
+  uiX.globalCompositeOperation = 'lighter';
+  const g = uiX.createRadialGradient(x, y, 0, x, y, r * 2.2);
+  g.addColorStop(0, 'rgba(255,255,255,0.95)');
+  g.addColorStop(0.25, `hsla(${col.h},100%,72%,0.8)`);
+  g.addColorStop(0.6, `hsla(${col.h},100%,60%,0.25)`);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  uiX.fillStyle = g; uiX.beginPath(); uiX.arc(x, y, r * 2.2, 0, 7); uiX.fill();
+  // 蓄力进度环
+  uiX.strokeStyle = `hsla(${col.h},100%,80%,0.9)`; uiX.lineWidth = 3;
+  uiX.beginPath(); uiX.arc(x, y, r + 10, -Math.PI / 2, -Math.PI / 2 + charge * Math.PI * 2); uiX.stroke();
+  // 环绕吸入的光屑
+  for (let i = 0; i < 6; i++) {
+    const a = now * 0.004 + i * Math.PI / 3;
+    const d = r + 16 + Math.sin(now * 0.006 + i) * 8;
+    uiX.fillStyle = `hsla(${col.h},100%,80%,0.7)`;
+    uiX.beginPath(); uiX.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 2, 0, 7); uiX.fill();
+  }
+  uiX.restore();
+  uiX.fillStyle = 'rgba(255,255,255,0.85)';
+  uiX.font = '12px sans-serif'; uiX.textAlign = 'center';
+  uiX.fillText(`蓄力 ${(charge * 100) | 0}%`, x, y + r + 30);
+}
+
+// ---------- 手势状态机（每只手独立） ----------
+const handStates = {}; // key: Left / Right
+function getHS(key) {
+  if (!handStates[key]) handStates[key] = {
+    seen: 0, palm: null, gesture: 'none', gSince: 0,
+    chargeStart: 0, lastFire: 0, thumbSince: 0, lastCeleb: 0, snd: null, pts: null, openness: 0
+  };
+  return handStates[key];
+}
+function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function mapPoint(lm) {
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+  const s = Math.max(W / vw, H / vh), dw = vw * s, dh = vh * s;
+  return { x: (W - dw) / 2 + (1 - lm.x) * dw, y: (H - dh) / 2 + lm.y * dh }; // 镜像
+}
+
+function onResults(res) {
+  const now = performance.now();
+  const found = {};
+  const lms = res.multiHandLandmarks || [];
+  const hds = res.multiHandedness || [];
+  for (let i = 0; i < lms.length; i++) {
+    const key = (hds[i] && hds[i].label) || ('H' + i);
+    found[key] = true;
+    const lm = lms[i], st = getHS(key);
+    st.seen = now;
+    const pts = lm.map(mapPoint);
+    st.pts = pts;
+    // 掌心 = 手腕与四指根均值；手尺度 = 腕→中指根
+    const palmIdx = [0, 5, 9, 13, 17];
+    const palm = { x: 0, y: 0 };
+    palmIdx.forEach(j => { palm.x += pts[j].x / 5; palm.y += pts[j].y / 5; });
+    st.palm = st.palm ? { x: st.palm.x + (palm.x - st.palm.x) * 0.55, y: st.palm.y + (palm.y - st.palm.y) * 0.55 } : palm;
+    const scale = Math.max(20, dist(pts[0], pts[9]));
+    // 张开度：四指尖到掌心平均距离 / 手尺度（指尖距离突变判据）
+    const open = (dist(pts[8], palm) + dist(pts[12], palm) + dist(pts[16], palm) + dist(pts[20], palm)) / 4 / scale;
+    st.openness = st.openness ? st.openness * 0.4 + open * 0.6 : open;
+    const o = st.openness;
+    // 👍：四指蜷曲 + 拇指伸直朝上
+    const thumbUp = o < 1.35 && dist(pts[4], pts[17]) > scale * 1.25 &&
+                    pts[4].y < pts[2].y && pts[4].y < pts[0].y - scale * 0.4;
+    if (thumbUp) {
+      if (!st.thumbSince) st.thumbSince = now;
+      if (now - st.thumbSince > 550 && now - st.lastCeleb > 5000) {
+        st.lastCeleb = now; celebration();
+      }
+      setGesture(st, 'thumb', now);
+      continue;
+    }
+    st.thumbSince = 0;
+
+    if (o < 1.18) { // ✊ 握拳
+      if (st.gesture !== 'fist') {
+        if (!st._fistSince) st._fistSince = now;
+        if (now - st._fistSince > 120) { // 握拳确认
+          setGesture(st, 'fist', now);
+          st.chargeStart = now;
+          if (AC && !st.snd) st.snd = makeChargeSound();
+        }
+      }
+    } else if (o > 1.72) { // 🖐 张开
+      st._fistSince = 0;
+      const charged = now - st.chargeStart;
+      // 握拳→张开 突变引爆；300ms 防抖避免误触连发
+      if (st.gesture === 'fist' && charged > 220 && now - st.lastFire > 300) {
+        const power = Math.min(1, charged / 2500);
+        const spread = Math.max(0, Math.min(1, (o - 1.65) / 0.85));
+        explode(st.palm.x, st.palm.y, 0.25 + power * 0.75, spread);
+        st.lastFire = now;
+        if (st.snd) { st.snd.stop(); st.snd = null; }
+      }
+      setGesture(st, 'open', now);
+    } else {
+      st._fistSince = 0;
+      if (st.gesture === 'fist' && o > 1.45) { // 半途松开视为放弃蓄力
+        setGesture(st, 'idle', now);
+        if (st.snd) { st.snd.stop(); st.snd = null; }
+      }
+    }
+  }
+  // 丢失的手：停蓄力音、清状态
+  Object.keys(handStates).forEach(k => {
+    const st = handStates[k];
+    if (!found[k] && now - st.seen > 400) {
+      if (st.snd) { st.snd.stop(); st.snd = null; }
+      st.gesture = 'none'; st.pts = null; st._fistSince = 0; st.thumbSince = 0;
+    }
+  });
+  if (lms.length) lastHandSeen = now;
+}
+function setGesture(st, g, now) {
+  if (st.gesture !== g) { st.gesture = g; st.gSince = now; }
+}
+function drawHands(now, dt) {
+  Object.keys(handStates).forEach(k => {
+    const st = handStates[k];
+    if (!st.pts || now - st.seen > 400) return;
+    const col = HAND_COLOR[k] || HAND_COLOR.Right;
+    drawSkeleton(st.pts, col);
+    if (st.gesture === 'fist' && st.palm) {
+      const charge = Math.min(1, (now - st.chargeStart) / 2500);
+      if (st.snd) st.snd.set(charge);
+      drawEnergyBall(st.palm.x, st.palm.y, charge, col, now);
+    }
+    if (st.gesture === 'thumb' && st.palm) {
+      uiX.font = '26px sans-serif'; uiX.textAlign = 'center';
+      uiX.fillText('👍', st.palm.x, st.palm.y - 46);
+    }
+  });
+}
+
+// ---------- 摄像头 & MediaPipe ----------
+async function startCamera() {
+  initAudio();
+  const ls = $('loadState');
+  ls.innerHTML = '<span class="spin"></span>正在请求摄像头权限…';
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false
+    });
+  } catch (e) {
+    ls.textContent = '';
+    startMouse('摄像头不可用或权限被拒绝，已切换为点击模式');
+    return;
+  }
+  video.srcObject = camStream;
+  video.style.display = 'block';
+  await new Promise(r => { video.onloadeddata = r; });
+  ls.innerHTML = '<span class="spin"></span>正在加载手势识别模型（首次约需几秒）…';
+  try {
+    // 本地脚本缺失时回退 CDN 加载 hands.js
+    if (typeof Hands === 'undefined') {
+      await new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://fastly.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js';
+        s.onload = res; s.onerror = rej;
+        document.head.appendChild(s);
+      });
+    }
+    if (typeof Hands === 'undefined') throw new Error('mediapipe load failed');
+    // 模型文件优先从本地 mediapipe/ 加载（需 http 服务）；file:// 或本地缺失时回退 CDN
+    const mpLocal = f => `mediapipe/${f}`;
+    const mpCDN = f => `https://fastly.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`;
+    const initHands = async locateFile => {
+      const h = new Hands({ locateFile });
+      h.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
+      h.onResults(onResults);
+      await h.initialize();
+      return h;
+    };
+    try { hands = await initHands(mpLocal); }
+    catch (e) { hands = await initHands(mpCDN); }
+  } catch (e) {
+    ls.textContent = '';
+    startMouse('手势模型加载失败（请检查网络），已切换为点击模式');
+    return;
+  }
+  mode = 'camera';
+  lastHandSeen = performance.now();
+  $('modeBadge').firstElementChild.textContent = '📷 手势模式';
+  $('tips').innerHTML = '✊ 握拳蓄力 → 🖐 张开引爆 &nbsp;|&nbsp; 👍 庆典连射 &nbsp;|&nbsp; 双手可同时发射';
+  $('overlay').classList.add('hide');
+  ls.textContent = '';
+  detectLoop();
+}
+async function detectLoop() {
+  if (mode !== 'camera') return;
+  const now = performance.now();
+  if (!detecting && video.readyState >= 2 && now - lastDetect > 33) { // ~30fps 检测
+    detecting = true; lastDetect = now;
+    try { await hands.send({ image: video }); } catch (e) {}
+    detecting = false;
+    checkEnvironment(now);
+  }
+  requestAnimationFrame(detectLoop);
+}
+// 光线 / 手部可见性提示
+function checkEnvironment(now) {
+  if (now - lastLumaCheck > 1000) {
+    lastLumaCheck = now;
+    try {
+      lumaX.drawImage(video, 0, 0, 32, 24);
+      const d = lumaX.getImageData(0, 0, 32, 24).data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 4) sum += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+      frameLuma = sum / (d.length / 4);
+    } catch (e) {}
+  }
+  const noHand = now - lastHandSeen > 2500;
+  if (noHand && frameLuma < 32) showHint('💡 光线太暗了，把手伸进光里', 1200);
+  else if (noHand) showHint('🖐 把手伸进光里，正对摄像头让我看见你', 1200);
+}
+
+// ---------- 鼠标 / 触屏降级模式 ----------
+let mouseCharge = null; // {x,y,start}
+function startMouse(msg) {
+  initAudio();
+  mode = 'mouse';
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  video.style.display = 'none';
+  $('modeBadge').firstElementChild.textContent = '🖱 点击模式';
+  $('tips').innerHTML = '按住蓄力，松开发射（点一下也能放）&nbsp;|&nbsp; 空格键 = 👍 庆典连射';
+  $('overlay').classList.add('hide');
+  if (msg) showHint(msg, 3200);
+}
+window.addEventListener('pointerdown', e => {
+  if (mode !== 'mouse' || e.target.closest('#hud') || e.target.closest('#overlay')) return;
+  mouseCharge = { x: e.clientX, y: e.clientY, start: performance.now(), snd: makeChargeSound() };
+});
+window.addEventListener('pointermove', e => {
+  if (mouseCharge) { mouseCharge.x = e.clientX; mouseCharge.y = e.clientY; }
+});
+window.addEventListener('pointerup', e => {
+  if (mode !== 'mouse' || !mouseCharge) return;
+  const held = performance.now() - mouseCharge.start;
+  const power = held < 200 ? 0.55 : Math.min(1, 0.3 + held / 2200);
+  explode(mouseCharge.x, mouseCharge.y, power, Math.min(1, held / 1800));
+  if (mouseCharge.snd) mouseCharge.snd.stop();
+  mouseCharge = null;
+});
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' && mode !== 'idle') { e.preventDefault(); celebration(); }
+});
+function drawMouseCharge(now) {
+  if (!mouseCharge) return;
+  const c = Math.min(1, (now - mouseCharge.start) / 2200);
+  if (mouseCharge.snd) mouseCharge.snd.set(c);
+  drawEnergyBall(mouseCharge.x, mouseCharge.y, c, HAND_COLOR.Right, now);
+}
+
+// ---------- 提示 ----------
+let hintTimer = null;
+function showHint(text, ms) {
+  const h = $('hint');
+  h.textContent = text; h.classList.add('show');
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => h.classList.remove('show'), ms || 2000);
+}
+
+// ---------- 启动 ----------
+$('startCam').addEventListener('click', startCamera);
+$('startMouse').addEventListener('click', () => startMouse());
+resize();
+requestAnimationFrame(render);
+// 开场氛围：遮罩后偷偷放两发小烟花
+setTimeout(() => explode(W * 0.3, H * 0.3, 0.5, 0.5), 700);
+setTimeout(() => explode(W * 0.7, H * 0.25, 0.6, 0.7), 1400);
+</script>
+</body>
+</html>

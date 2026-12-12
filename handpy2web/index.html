@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>开源硬件和交互网页 · AIM 作品展</title>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div class="aurora a1"></div><div class="aurora a2"></div>
+
+<div class="page">
+  <header class="topbar">
+    <a class="back" href="../index.html">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12H5M11 6l-6 6 6 6"/></svg>
+      首页
+    </a>
+    <h1>开源硬件和交互网页<small>OPEN HARDWARE × INTERACTIVE WEB</small></h1>
+    <span class="count-badge">8 件作品</span>
+    <span class="spacer"></span>
+    <button class="shuffle-btn" id="shuffle">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+      变换布局
+    </button>
+  </header>
+
+  <p class="gallery-hint"><b>悬停</b>放大卡片 · <b>点击</b>进入作品 · <span class="desktop-only">布局每 8 秒自动变换 · </span>掌控板作品用桌面版 Chrome / Edge 打开，无硬件可用演示模式</p>
+  <main id="stage"></main>
+</div>
+
+<script>
+window.GALLERY = {
+  accent: '#ffb347',
+  works: [
+    { title: '一院清风', en: 'Courtyard Breeze', href: 'courtyard-breeze/index.html', thumb: 'courtyard-breeze/preview.png',
+      kind: '互动场景', emoji: '🏮', accent: '#e3c473', tags: ['触摸键弹琴', '光照点灯', '声音起风'] },
+    { title: '夜晚的广场', en: 'Night Plaza', href: 'night-plaza/night-plaza.html', thumb: 'night-plaza/preview.png',
+      kind: '互动场景', emoji: '🌃', accent: '#69b7ff', tags: ['光线传感', '昼夜循环', '网页烧录固件'] },
+    { title: '重力迷宫', en: 'Gravity Maze', href: 'gravity-maze/index.html', thumb: 'gravity-maze/preview.png',
+      kind: '体感游戏', emoji: '🌀', accent: '#3ddbc4', tags: ['倾斜滚球', '3D 迷宫', '五关递进'] },
+    { title: '掌控板 3D 赛车', en: 'Tilt Racer', href: 'tilt-racer/index.html', thumb: 'tilt-racer/preview.png',
+      kind: '体感游戏', emoji: '🏎️', accent: '#ff5f57', tags: ['倾斜变道', 'A 加速 B 减速', '伪 3D 赛道'] },
+    { title: '抢滩登陆', en: 'Beach Landing', href: 'beach-landing/index.html', thumb: 'beach-landing/preview.png',
+      kind: '体感游戏', emoji: '🎯', accent: '#ffb347', tags: ['体感炮台', '三种武器', '波次防守'] },
+    { title: '遮光潜行', en: 'Shadow Stealth', href: 'shadow-stealth/index.html', thumb: 'shadow-stealth/preview.png',
+      kind: '体感游戏', emoji: '🕵️', accent: '#b48cff', tags: ['遮光隐身', '探照灯巡逻', '手力限制'] },
+    { title: '夜晚的公园', en: 'Night Park', href: 'night-park/index.html', thumb: 'night-park/preview.png',
+      kind: '互动场景', emoji: '🦊', accent: '#7be495', tags: ['光线 + 声音', '小动物夜游', '惊吓逃散'] },
+    { title: '窗边光照实验', en: 'Light Lab', href: 'light-lab/index.html', thumb: 'light-lab/preview.png',
+      kind: '传感实验', emoji: '💡', accent: '#ffd27a', tags: ['Three.js 场景', '智能台灯', '阈值规则'] }
+  ]
+};
+</script>
+<script src="../assets/fx.js"></script>
+<script src="../assets/gallery.js"></script>
+</body>
+</html>
