@@ -6,9 +6,9 @@
 <title>开源硬件和交互网页 · AIM 作品展</title>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
-<body>
-<canvas id="fx"></canvas>
+<body class="theme-autumn">
 <div class="aurora a1"></div><div class="aurora a2"></div>
+<canvas id="fx"></canvas>
 
 <div class="page">
   <header class="topbar">
@@ -17,7 +17,7 @@
       首页
     </a>
     <h1>开源硬件和交互网页<small>OPEN HARDWARE × INTERACTIVE WEB</small></h1>
-    <span class="count-badge">8 件作品</span>
+    <span class="count-badge">9 件作品</span>
     <span class="spacer"></span>
     <button class="shuffle-btn" id="shuffle">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
@@ -25,13 +25,14 @@
     </button>
   </header>
 
-  <p class="gallery-hint"><b>悬停</b>放大卡片 · <b>点击</b>进入作品 · <span class="desktop-only">布局每 8 秒自动变换 · </span>掌控板作品用桌面版 Chrome / Edge 打开，无硬件可用演示模式</p>
+  <p class="gallery-hint"><b>悬停</b>放大果实 · <b>点击</b>进入作品 · <span class="desktop-only">果树每 8 秒重新挂果 · </span>掌控板作品用桌面版 Chrome / Edge 打开，无硬件可用演示模式</p>
   <main id="stage"></main>
 </div>
 
 <script>
 window.GALLERY = {
-  accent: '#ffb347',
+  accent: '#b3541e',
+  palette: ['#d8a048', '#c07040', '#e0c070', '#a88048', '#b85838', '#c89858'],
   works: [
     { title: '一院清风', en: 'Courtyard Breeze', href: 'courtyard-breeze/index.html', thumb: 'courtyard-breeze/preview.png',
       kind: '互动场景', emoji: '🏮', accent: '#e3c473', tags: ['触摸键弹琴', '光照点灯', '声音起风'] },
@@ -48,7 +49,9 @@ window.GALLERY = {
     { title: '夜晚的公园', en: 'Night Park', href: 'night-park/index.html', thumb: 'night-park/preview.png',
       kind: '互动场景', emoji: '🦊', accent: '#7be495', tags: ['光线 + 声音', '小动物夜游', '惊吓逃散'] },
     { title: '窗边光照实验', en: 'Light Lab', href: 'light-lab/index.html', thumb: 'light-lab/preview.png',
-      kind: '传感实验', emoji: '💡', accent: '#ffd27a', tags: ['Three.js 场景', '智能台灯', '阈值规则'] }
+      kind: '传感实验', emoji: '💡', accent: '#ffd27a', tags: ['Three.js 场景', '智能台灯', '阈值规则'] },
+    { title: '落日之后 · 体感驾驶', en: 'After Sunset Drive', href: 'after-sunset/after-sunset-handpy.html', thumb: 'after-sunset/preview.png',
+      kind: '体感游戏', emoji: '🌇', accent: '#ff8a5c', tags: ['3D 开放城市', '倾斜转向', 'A 油门 B 刹车'] }
   ]
 };
 </script>

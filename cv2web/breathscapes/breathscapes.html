@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Breathscapes · 呼吸山水</title>
+<style>
+  :root{
+    --paper:#f4efe3;
+    --paper-deep:#ece5d3;
+    --ink:#3a4148;
+    --ink-light:#8b8f8a;
+    --seal:#a63c2e;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;overflow:hidden;background:var(--paper);}
+  body{
+    font-family:"Songti SC","Noto Serif SC","STSong","SimSun",serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  #paint{position:fixed;inset:0;width:100%;height:100%;display:block;}
+
+  /* ── 题款与印章 ── */
+  #inscription{
+    position:fixed;top:6vh;right:5vw;
+    display:flex;flex-direction:row-reverse;gap:14px;
+    pointer-events:none;user-select:none;
+    opacity:0;transition:opacity 3s ease;
+  }
+  #inscription.show{opacity:1;}
+  .vtitle{
+    writing-mode:vertical-rl;
+    font-size:clamp(26px,3.4vh,40px);
+    letter-spacing:.45em;
+    font-weight:600;
+    color:var(--ink);
+    opacity:.82;
+  }
+  .vsub{
+    writing-mode:vertical-rl;
+    font-size:clamp(12px,1.6vh,16px);
+    letter-spacing:.5em;
+    color:var(--ink-light);
+    padding-top:6px;
+  }
+  .seal{
+    align-self:flex-end;
+    width:clamp(30px,3.6vh,42px);height:clamp(30px,3.6vh,42px);
+    background:var(--seal);
+    color:#f4efe3;
+    display:flex;align-items:center;justify-content:center;
+    writing-mode:vertical-rl;
+    font-size:clamp(11px,1.4vh,15px);
+    letter-spacing:.12em;line-height:1;
+    border-radius:3px;
+    opacity:.85;
+    box-shadow:0 0 0 1px rgba(166,60,46,.25) inset;
+    margin-top:10px;
+  }
+
+  /* ── 气息状态 ── */
+  #phase{
+    position:fixed;left:5vw;bottom:6vh;
+    writing-mode:vertical-rl;
+    font-size:clamp(13px,1.8vh,17px);
+    letter-spacing:.55em;
+    color:var(--ink-light);
+    pointer-events:none;user-select:none;
+    opacity:0;transition:opacity 2.5s ease;
+  }
+  #phase.show{opacity:.9;}
+
+  #privacy{
+    position:fixed;right:5vw;bottom:4vh;
+    font-size:11px;letter-spacing:.25em;
+    color:var(--ink-light);opacity:0;
+    pointer-events:none;user-select:none;
+    transition:opacity 3s ease;
+  }
+  #privacy.show{opacity:.55;}
+
+  /* ── 入画之门 ── */
+  #gate{
+    position:fixed;inset:0;z-index:10;
+    background:
+      radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.35), transparent 65%),
+      var(--paper);
+    display:flex;align-items:center;justify-content:center;
+    transition:opacity 2.2s ease;
+  }
+  #gate.leave{opacity:0;pointer-events:none;}
+  .gate-inner{
+    text-align:center;
+    display:flex;flex-direction:column;align-items:center;
+    gap:0;
+    padding:0 24px;
+  }
+  .gate-title{
+    writing-mode:vertical-rl;
+    font-size:clamp(40px,7vh,64px);
+    letter-spacing:.5em;
+    font-weight:600;
+    margin-bottom:4vh;
+    color:var(--ink);
+  }
+  .gate-poem{
+    font-size:clamp(13px,1.9vh,16px);
+    letter-spacing:.4em;
+    color:var(--ink-light);
+    line-height:2.4;
+    margin-bottom:5vh;
+  }
+  #enter{
+    font-family:inherit;
+    font-size:clamp(15px,2vh,18px);
+    letter-spacing:.6em;text-indent:.6em;
+    color:var(--ink);
+    background:transparent;
+    border:1px solid rgba(58,65,72,.45);
+    padding:14px 38px;
+    cursor:pointer;
+    transition:all .6s ease;
+    border-radius:2px;
+  }
+  #enter:hover{background:rgba(58,65,72,.06);border-color:rgba(58,65,72,.8);}
+  #silent{
+    margin-top:22px;
+    font-size:12px;letter-spacing:.3em;
+    color:var(--ink-light);
+    background:none;border:none;cursor:pointer;
+    font-family:inherit;
+    text-decoration:underline dotted;
+    text-underline-offset:5px;
+  }
+  #silent:hover{color:var(--ink);}
+  .gate-note{
+    margin-top:4.5vh;
+    font-size:11px;letter-spacing:.28em;
+    color:var(--ink-light);opacity:.75;
+    line-height:2.2;
+  }
+  #gatemsg{
+    margin-top:14px;font-size:12px;letter-spacing:.2em;
+    color:var(--seal);min-height:1.4em;opacity:.9;
+  }
+  @media (max-width:600px){
+    #inscription{top:4vh;right:6vw;}
+    #privacy{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="paint"></canvas>
+
+<div id="inscription">
+  <div class="vtitle">呼吸山水</div>
+  <div class="vsub">以息为笔 · 以气为墨</div>
+  <div class="seal">呼吸</div>
+</div>
+
+<div id="phase">静观</div>
+<div id="privacy">声音仅于本机分析 · 不录制 · 不上传</div>
+
+<div id="gate">
+  <div class="gate-inner">
+    <div class="gate-title">呼吸山水</div>
+    <div style="writing-mode:vertical-rl;font-size:clamp(11px,1.5vh,14px);letter-spacing:.42em;color:var(--ink-light);margin-bottom:4vh;opacity:.7;">Breathscapes</div>
+    <div class="gate-poem">
+      轻呵一口气，远山淡墨晕开<br>
+      重吹一口气，云雾翻涌流动<br>
+      屏息静观，山水缓缓归于静谧
+    </div>
+    <button id="enter">入 画</button>
+    <button id="silent">不用麦克风，以指尖代息</button>
+    <div class="gate-note">入画需借用麦克风聆听气息<br>一切分析皆在本地，声音不出此页</div>
+    <div id="gatemsg"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   呼吸山水 —— 宋人山水美学 · 麦克风气息驱动 · 纯本地处理
+   轻吹：远山淡墨晕开（墨晕 + 洇染）
+   重吹：云雾翻涌（湍流雾团）
+   静止：缓缓归于静谧（慢释放包络）
+   ============================================================ */
+
+const canvas = document.getElementById("paint");
+const ctx = canvas.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+
+/* ---------- 气息状态 ---------- */
+const S = {
+  breath: 0,        // 平滑气息强度 0..1（快起慢落）
+  bleed: 0,         // 墨晕包络（轻吹累积，极慢消退）
+  wind: 0,          // 云雾翻涌包络
+  raw: 0,           // 原始检测值
+  mode: "none",     // mic | touch
+  touchHold: false,
+  touchStart: 0,
+  t: 0,
+  lastPhase: ""
+};
+
+/* ---------- 噪声工具 ---------- */
+function hash(n){ n = Math.sin(n) * 43758.5453123; return n - Math.floor(n); }
+function vnoise(x, seed){
+  const i = Math.floor(x), f = x - i;
+  const u = f * f * (3 - 2 * f);
+  return hash(i * 127.1 + seed * 311.7) * (1 - u) + hash((i + 1) * 127.1 + seed * 311.7) * u;
+}
+function fbm(x, seed, oct){
+  let v = 0, a = .5, f = 1;
+  for(let o = 0; o < oct; o++){ v += a * vnoise(x * f, seed + o * 17); a *= .5; f *= 2.1; }
+  return v;
+}
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/* ---------- 纸色 ---------- */
+const PAPER = { r: 244, g: 239, b: 227 };
+const INK   = { r: 52,  g: 60,  b: 68  };
+const inkA = a => `rgba(${INK.r},${INK.g},${INK.b},${a})`;
+const paperA = a => `rgba(${PAPER.r},${PAPER.g},${PAPER.b},${a})`;
+
+/* ============================================================
+   山峦预渲染：每层一张清晰版 + 一张洇染版（模糊）
+   轻吹时清晰版淡出、洇染版浮现 —— 淡墨晕开
+   ============================================================ */
+let layers = [];
+let paperTex = null;
+
+function makePaperTexture(){
+  const c = document.createElement("canvas");
+  c.width = c.height = 180;
+  const g = c.getContext("2d");
+  g.fillStyle = "rgba(0,0,0,0)";
+  for(let i = 0; i < 2600; i++){
+    const x = Math.random() * 180, y = Math.random() * 180;
+    const d = Math.random();
+    g.fillStyle = d > .5 ? `rgba(120,105,80,${.015 + Math.random() * .03})`
+                         : `rgba(255,255,250,${.02 + Math.random() * .04})`;
+    g.fillRect(x, y, 1, 1);
+  }
+  // 纸纤维
+  g.strokeStyle = "rgba(140,125,95,.02)";
+  for(let i = 0; i < 40; i++){
+    g.beginPath();
+    const x = Math.random() * 180, y = Math.random() * 180;
+    g.moveTo(x, y);
+    g.lineTo(x + (Math.random() - .5) * 30, y + (Math.random() - .5) * 6);
+    g.stroke();
+  }
+  return c;
+}
+
+/* 山脊线：fbm 噪声 + 构图包络（马一角式：主山居左，右侧留白） */
+function ridgeFn(cfg){
+  return x => {
+    const nx = x / W;
+    let env = 1;
+    if(cfg.fadeStart !== undefined){
+      env = 1 - clamp((nx - cfg.fadeStart) / cfg.fadeLen, 0, 1);
+      env = env * env * (3 - 2 * env);
+    }
+    const n = fbm(nx * cfg.freq + cfg.off, cfg.seed, 5);
+    const peak = Math.pow(n, 1.25);
+    return cfg.base * H - peak * cfg.amp * H * env - cfg.lift * H * env;
+  };
+}
+
+function renderLayer(cfg){
+  const sharp = document.createElement("canvas");
+  sharp.width = W; sharp.height = H;
+  const g = sharp.getContext("2d");
+  const ridge = ridgeFn(cfg);
+  const step = Math.max(2, Math.round(W / 480));
+
+  // 轮廓
+  g.beginPath();
+  g.moveTo(-4, H + 4);
+  let minY = H;
+  for(let x = -4; x <= W + 4; x += step){
+    const y = ridge(x);
+    if(y < minY) minY = y;
+    g.lineTo(x, y);
+  }
+  g.lineTo(W + 4, H + 4);
+  g.closePath();
+
+  // 淡墨渐变：脊浓脚淡，化入烟水
+  const grad = g.createLinearGradient(0, minY, 0, cfg.base * H + cfg.fadeDepth * H);
+  grad.addColorStop(0, inkA(cfg.alpha));
+  grad.addColorStop(.55, inkA(cfg.alpha * .5));
+  grad.addColorStop(1, inkA(0));
+  g.fillStyle = grad;
+  g.fill();
+
+  // 皴笔：沿山体的短斜线
+  g.save();
+  g.clip();
+  g.strokeStyle = inkA(1);
+  g.lineCap = "round";
+  const strokes = Math.round(W / 4);
+  for(let i = 0; i < strokes; i++){
+    const x = Math.random() * W;
+    const ry = ridge(x);
+    const depth = (cfg.base * H + cfg.fadeDepth * H - ry);
+    if(depth < 8) continue;
+    const y = ry + Math.random() * depth * .7;
+    const fall = 1 - (y - ry) / depth;
+    g.globalAlpha = cfg.alpha * (.12 + Math.random() * .25) * fall;
+    g.lineWidth = .6 + Math.random() * 1.1;
+    const len = 4 + Math.random() * 14;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + len * .55, y + len);
+    g.stroke();
+  }
+  g.restore();
+  g.globalAlpha = 1;
+
+  // 脊线略提一笔
+  g.strokeStyle = inkA(cfg.alpha * .9);
+  g.lineWidth = 1.2;
+  g.beginPath();
+  for(let x = -4; x <= W + 4; x += step){
+    const y = ridge(x);
+    x === -4 ? g.moveTo(x, y) : g.lineTo(x, y);
+  }
+  g.stroke();
+
+  // 松树（近山才有）
+  if(cfg.pines){
+    for(const px of cfg.pines){
+      drawPine(g, px * W, ridge(px * W), cfg.alpha);
+    }
+  }
+
+  // 洇染版：模糊 + 微扩
+  const soft = document.createElement("canvas");
+  soft.width = W; soft.height = H;
+  const sg = soft.getContext("2d");
+  sg.filter = `blur(${Math.round(9 * DPR)}px)`;
+  sg.drawImage(sharp, 0, 0);
+  sg.filter = "none";
+  // 再叠一层更散的墨气
+  sg.globalAlpha = .5;
+  sg.filter = `blur(${Math.round(22 * DPR)}px)`;
+  sg.drawImage(sharp, 0, 0);
+  sg.filter = "none";
+  sg.globalAlpha = 1;
+
+  return { sharp, soft, cfg, ridge };
+}
+
+function drawPine(g, x, y, alpha){
+  const h = H * (.045 + hash(x) * .03);
+  g.save();
+  g.strokeStyle = inkA(Math.min(.6, alpha * 1.7));
+  g.fillStyle = inkA(Math.min(.5, alpha * 1.4));
+  g.lineCap = "round";
+  // 干
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.moveTo(x, y + 2);
+  g.quadraticCurveTo(x + h * .12, y - h * .55, x + h * .06, y - h);
+  g.stroke();
+  // 针簇：横向扇形短笔
+  const tiers = 4;
+  for(let t = 0; t < tiers; t++){
+    const ty = y - h * (.4 + .6 * t / tiers);
+    const tw = h * (.55 - .3 * t / tiers);
+    const cx = x + h * .06 * (t / tiers);
+    g.lineWidth = 1;
+    for(let k = -3; k <= 3; k++){
+      g.globalAlpha = .35 + hash(x + t * 7 + k) * .3;
+      g.beginPath();
+      g.moveTo(cx + k * tw / 3, ty + 1.5);
+      g.lineTo(cx + k * tw / 3 + (hash(k + t) - .5) * 3, ty - 2.5);
+      g.stroke();
+    }
+    g.globalAlpha = .5;
+    g.beginPath();
+    g.ellipse(cx, ty, tw, 2.2, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+  g.globalAlpha = 1;
+}
+
+function buildScene(){
+  layers = [
+    // 远山：极淡，横贯而右侧渐隐 —— 平远
+    { seed: 3.7, off: 11, freq: 2.2, base: .46, amp: .13, lift: .015, alpha: .10, fadeDepth: .16, fadeStart: .62, fadeLen: .34 },
+    { seed: 8.2, off: 47, freq: 2.8, base: .53, amp: .17, lift: .01,  alpha: .16, fadeDepth: .17, fadeStart: .58, fadeLen: .36 },
+    // 中景：稍浓，偏左
+    { seed: 5.1, off: 83, freq: 3.4, base: .62, amp: .21, lift: .012, alpha: .26, fadeDepth: .18, fadeStart: .48, fadeLen: .34 },
+    // 近山：浓墨一角，孤松
+    { seed: 1.9, off: 29, freq: 3.0, base: .74, amp: .24, lift: .02,  alpha: .42, fadeDepth: .16, fadeStart: .30, fadeLen: .26, pines: [.09, .16, .235] }
+  ].map(renderLayer);
+  paperTex = makePaperTexture();
+  initMist();
+  initBlooms();
+}
+
+/* ============================================================
+   云雾：纸色柔团，覆于山上即为岚气
+   重吹 → 流速、翻腾、透明度皆涨
+   ============================================================ */
+let mistSprite = null, mist = [];
+
+function makeMistSprite(){
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d");
+  const grad = g.createRadialGradient(128, 128, 10, 128, 128, 128);
+  grad.addColorStop(0, paperA(.85));
+  grad.addColorStop(.5, paperA(.4));
+  grad.addColorStop(1, paperA(0));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  return c;
+}
+
+function initMist(){
+  mistSprite = makeMistSprite();
+  mist = [];
+  const n = 34;
+  for(let i = 0; i < n; i++){
+    mist.push({
+      x: Math.random() * W,
+      y: H * (.42 + Math.random() * .3),
+      s: .5 + Math.random() * 1.4,
+      v: .12 + Math.random() * .3,
+      ph: Math.random() * Math.PI * 2,
+      stretch: 1.6 + Math.random() * 1.8,
+      a: .05 + Math.random() * .08
+    });
+  }
+}
+
+function updateMist(dt, t){
+  const wind = S.wind;
+  for(const m of mist){
+    // 静时极缓漂移；重吹时奔流
+    m.x += (m.v * (0.14 + wind * 5.2)) * dt * 60;
+    const churn = Math.sin(t * (0.4 + wind * 2.2) + m.ph) * (2 + wind * 26);
+    const lift  = Math.cos(t * (0.25 + wind * 1.6) + m.ph * 2) * wind * 14;
+    m.dy = churn + lift;
+    if(m.x - 200 * m.s * m.stretch > W){
+      m.x = -220 * m.s * m.stretch;
+      m.y = H * (.42 + Math.random() * .3);
+    }
+  }
+}
+
+function drawMist(t){
+  const wind = S.wind;
+  for(const m of mist){
+    const pulse = 1 + Math.sin(t * .8 + m.ph) * .08 + wind * .35;
+    const w = 256 * m.s * m.stretch * pulse;
+    const h = 256 * m.s * (.55 + wind * .3) * pulse;
+    ctx.globalAlpha = clamp(m.a + wind * .34, 0, .8);
+    ctx.drawImage(mistSprite, m.x - w / 2, m.y + (m.dy || 0) - h / 2, w, h);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ============================================================
+   墨晕：轻吹时远山脊上洇开的淡墨团
+   ============================================================ */
+let blooms = [];
+function initBlooms(){ blooms = []; }
+
+function spawnBloom(){
+  const li = Math.random() < .6 ? 0 : 1;
+  const L = layers[li];
+  const x = W * (.1 + Math.random() * .75);
+  const y = L.ridge(x) + H * .02;
+  blooms.push({
+    x, y,
+    r: 6,
+    maxR: H * (.05 + Math.random() * .09),
+    a: .085 + Math.random() * .05,
+    life: 0,
+    span: 6 + Math.random() * 5
+  });
+  if(blooms.length > 26) blooms.shift();
+}
+
+function drawBlooms(dt){
+  for(let i = blooms.length - 1; i >= 0; i--){
+    const b = blooms[i];
+    b.life += dt;
+    const p = b.life / b.span;
+    if(p >= 1){ blooms.splice(i, 1); continue; }
+    b.r = lerp(6, b.maxR, Math.sqrt(p));
+    const fade = p < .2 ? p / .2 : 1 - (p - .2) / .8;
+    const grad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+    grad.addColorStop(0, inkA(b.a * fade));
+    grad.addColorStop(.7, inkA(b.a * fade * .4));
+    grad.addColorStop(1, inkA(0));
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/* ============================================================
+   孤舟 · 水纹 · 气息指示
+   ============================================================ */
+function drawBoat(t){
+  const bx = W * .63, by = H * .82 + Math.sin(t * .7) * 1.5 + S.wind * 3;
+  const s = Math.min(W, H) * .001;
+  const u = 34 * s + 18; // 船尺度
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.strokeStyle = inkA(.55);
+  ctx.fillStyle = inkA(.5);
+  ctx.lineCap = "round";
+  // 舟身
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-u, 0);
+  ctx.quadraticCurveTo(0, u * .22, u, -u * .06);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-u * .82, 1.5);
+  ctx.quadraticCurveTo(0, u * .16, u * .8, -.5);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // 篷
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-u * .3, -1);
+  ctx.quadraticCurveTo(-u * .05, -u * .34, u * .25, -1);
+  ctx.stroke();
+  // 渔人
+  ctx.beginPath();
+  ctx.arc(u * .52, -u * .16, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(u * .52, -u * .13);
+  ctx.lineTo(u * .5, -1);
+  ctx.stroke();
+  // 篙
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(u * .58, -u * .1);
+  ctx.lineTo(u * .78, u * .28);
+  ctx.stroke();
+  ctx.restore();
+
+  // 水纹：呼吸起微澜
+  ctx.strokeStyle = inkA(.05 + S.breath * .09);
+  ctx.lineWidth = 1;
+  for(let i = 0; i < 6; i++){
+    const y = H * (.8 + i * .026);
+    const xoff = Math.sin(t * (.3 + S.wind) + i * 1.7) * (6 + S.wind * 30);
+    const x0 = W * (.42 + hash(i * 3) * .2) + xoff;
+    const len = W * (.08 + hash(i * 7) * .16);
+    ctx.beginPath();
+    ctx.moveTo(x0, y);
+    ctx.quadraticCurveTo(x0 + len / 2, y + 1.5, x0 + len, y);
+    ctx.stroke();
+  }
+}
+
+function drawBreathDot(){
+  const cx = W / 2, cy = H * .94;
+  const b = S.breath;
+  ctx.strokeStyle = inkA(.18 + b * .4);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 13 + b * 22, 0, Math.PI * 2);
+  ctx.stroke();
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 10 + b * 16);
+  grad.addColorStop(0, inkA(.12 + b * .5));
+  grad.addColorStop(1, inkA(0));
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 10 + b * 16, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/* ============================================================
+   声音引擎：低频能量为主（吹气是低频宽谱噪声）
+   自适应噪声底 + 快攻慢放包络
+   ============================================================ */
+let audioCtx = null, analyser = null, freqData = null, timeData = null;
+let noiseFloor = 12, calibrating = 0;
+
+async function initMic(){
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+  });
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  await audioCtx.resume();
+  const src = audioCtx.createMediaStreamSource(stream);
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  analyser.smoothingTimeConstant = .55;
+  src.connect(analyser); // 仅分析，不接扬声器，无回放
+  freqData = new Uint8Array(analyser.frequencyBinCount);
+  timeData = new Uint8Array(analyser.fftSize);
+  calibrating = performance.now() + 1600; // 前1.6秒采集环境底噪
+  S.mode = "mic";
+}
+
+function sampleBreath(now){
+  if(S.mode === "touch"){
+    if(S.touchHold){
+      const held = (now - S.touchStart) / 1400;
+      S.raw = clamp(.15 + held * .85, 0, 1);
+    } else S.raw = 0;
+    return;
+  }
+  if(!analyser) { S.raw = 0; return; }
+
+  analyser.getByteFrequencyData(freqData);
+  analyser.getByteTimeDomainData(timeData);
+
+  const binHz = audioCtx.sampleRate / analyser.fftSize;
+  const lowEnd = Math.max(4, Math.round(450 / binHz));   // ~0–450Hz：吹气主频带
+  let low = 0;
+  for(let i = 1; i <= lowEnd; i++) low += freqData[i];
+  low /= lowEnd;
+
+  let rms = 0;
+  for(let i = 0; i < timeData.length; i += 4){
+    const v = (timeData[i] - 128) / 128;
+    rms += v * v;
+  }
+  rms = Math.sqrt(rms / (timeData.length / 4));
+
+  // 底噪自适应：安静时缓慢逼近，喧闹时不追
+  if(now < calibrating){
+    noiseFloor = lerp(noiseFloor, low, .08);
+    S.raw = 0;
+    return;
+  }
+  if(low < noiseFloor + 14) noiseFloor = lerp(noiseFloor, low, .004);
+
+  const over = low - noiseFloor;
+  // 吹气特征：低频显著抬升；说话中高频更丰富，此处低频权重天然偏低
+  let level = clamp((over - 6) / 110, 0, 1);
+  level = Math.max(level, clamp((rms - .015) * 4.2, 0, 1) * .8);
+  S.raw = level;
+}
+
+function updateEnvelopes(dt, now){
+  sampleBreath(now);
+  const target = S.raw;
+  // 快攻慢放：起息灵敏，归寂缓缓
+  const rate = target > S.breath ? 1 - Math.pow(.0018, dt) : 1 - Math.pow(.55, dt);
+  S.breath += (target - S.breath) * rate;
+  if(S.breath < .002) S.breath = 0;
+
+  // 墨晕：轻吹即晕，消退极慢（墨入纸纤维）
+  const bleedT = clamp(S.breath * 1.7, 0, 1);
+  const bRate = bleedT > S.bleed ? 1 - Math.pow(.02, dt) : 1 - Math.pow(.82, dt);
+  S.bleed += (bleedT - S.bleed) * bRate;
+
+  // 翻涌：重吹过半才起风云，落得比墨晕快
+  const windT = clamp((S.breath - .45) / .5, 0, 1);
+  const wRate = windT > S.wind ? 1 - Math.pow(.008, dt) : 1 - Math.pow(.6, dt);
+  S.wind += (windT - S.wind) * wRate;
+
+  // 轻吹区间持续洇墨
+  if(S.breath > .06 && S.breath < .6 && Math.random() < dt * (2 + S.breath * 6)){
+    spawnBloom();
+  }
+  if(S.breath >= .6 && Math.random() < dt * 3) spawnBloom();
+}
+
+/* ---------- 气息题跋 ---------- */
+const phaseEl = document.getElementById("phase");
+function updatePhase(){
+  let p;
+  if(S.wind > .35) p = "风起云涌";
+  else if(S.breath > .07) p = "呵气成晕";
+  else if(S.bleed > .12) p = "墨韵未散";
+  else p = "静观";
+  if(p !== S.lastPhase){
+    S.lastPhase = p;
+    phaseEl.style.opacity = 0;
+    setTimeout(() => { phaseEl.textContent = p; phaseEl.style.opacity = ""; }, 900);
+  }
+}
+
+/* ============================================================
+   主循环
+   ============================================================ */
+let lastT = 0;
+function frame(now){
+  const t = now / 1000;
+  const dt = Math.min(.05, (now - lastT) / 1000 || .016);
+  lastT = now;
+  S.t = t;
+
+  updateEnvelopes(dt, now);
+  updateMist(dt, t);
+  updatePhase();
+
+  // ── 铺纸 ──
+  ctx.fillStyle = `rgb(${PAPER.r},${PAPER.g},${PAPER.b})`;
+  ctx.fillRect(0, 0, W, H);
+  // 纸面微光
+  const vg = ctx.createRadialGradient(W * .5, H * .38, H * .1, W * .5, H * .5, H * 1.05);
+  vg.addColorStop(0, "rgba(255,253,246,.5)");
+  vg.addColorStop(1, "rgba(214,204,180,.28)");
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, W, H);
+
+  // ── 山：逐层，远山随墨晕洇开 ──
+  for(let i = 0; i < layers.length; i++){
+    const L = layers[i];
+    // 越远的山越易被气息洇染；近山骨力不动
+    const susceptibility = [1, .8, .45, .12][i];
+    const bleed = clamp(S.bleed * susceptibility, 0, 1);
+    ctx.globalAlpha = 1 - bleed * .72;
+    ctx.drawImage(L.sharp, 0, 0);
+    if(bleed > .01){
+      ctx.globalAlpha = bleed * .95;
+      ctx.drawImage(L.soft, 0, 0);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // ── 墨晕团 ──
+  drawBlooms(dt);
+
+  // ── 云雾（纸色覆染） ──
+  drawMist(t);
+
+  // ── 孤舟水纹 ──
+  drawBoat(t);
+
+  // ── 纸纹 ──
+  if(paperTex){
+    ctx.globalAlpha = .8;
+    ctx.fillStyle = ctx.createPattern(paperTex, "repeat");
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
+
+  // ── 气息墨点 ──
+  drawBreathDot();
+
+  requestAnimationFrame(frame);
+}
+
+/* ---------- 尺寸 ---------- */
+let resizeTimer = null;
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = Math.round(window.innerWidth * DPR);
+  H = Math.round(window.innerHeight * DPR);
+  canvas.width = W; canvas.height = H;
+  canvas.style.width = window.innerWidth + "px";
+  canvas.style.height = window.innerHeight + "px";
+  buildScene();
+}
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(resize, 220);
+});
+
+/* ---------- 指尖代息（无麦克风模式 / 触屏辅助） ---------- */
+function bindTouchBreath(){
+  const down = e => {
+    if(e.target.closest("#gate")) return;
+    S.touchHold = true;
+    S.touchStart = performance.now();
+  };
+  const up = () => { S.touchHold = false; };
+  window.addEventListener("pointerdown", down);
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
+  window.addEventListener("blur", up);
+}
+
+/* ---------- 入画 ---------- */
+const gate = document.getElementById("gate");
+const gatemsg = document.getElementById("gatemsg");
+
+function enterScene(){
+  gate.classList.add("leave");
+  document.getElementById("inscription").classList.add("show");
+  phaseEl.classList.add("show");
+  document.getElementById("privacy").classList.add("show");
+  setTimeout(() => gate.remove(), 2400);
+}
+
+document.getElementById("enter").addEventListener("click", async () => {
+  gatemsg.textContent = "";
+  try{
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      throw new Error("unsupported");
+    }
+    await initMic();
+    enterScene();
+  }catch(err){
+    gatemsg.textContent = "未能聆听麦克风 —— 可改用指尖代息（按住画面即吹气）";
+    document.getElementById("silent").style.color = "var(--seal)";
+  }
+});
+
+document.getElementById("silent").addEventListener("click", () => {
+  S.mode = "touch";
+  bindTouchBreath();
+  document.getElementById("privacy").textContent = "指尖代息 · 按住画面，愈久愈重";
+  enterScene();
+});
+
+/* ---------- 启动 ---------- */
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>掌控板互动网页 · 最小模板</title>
+<!--
+  本地模板：保留同目录的 board-serial.js，用 Chrome / Edge 双击打开。
+  能做的事：连掌控板 → 读光线/声音/加速度/按键/触摸 → 显示数值 + 3D 倾斜。
+  改法：替换 <body> 里的展示部分，handleSample() 里换你要驱动的 DOM 节点。
+-->
+<style>
+  :root { --ink:#1c2430; --muted:#6b7684; --line:#e4e8ee; --accent:#f5a623; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px; background:#f6f7f9; color:var(--ink);
+         font:14px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  header { display:flex; align-items:baseline; gap:12px; margin-bottom:14px; flex-wrap:wrap; }
+  h1 { font-size:19px; margin:0; }
+  .muted { color:var(--muted); font-size:13px; }
+  #status { margin-left:auto; font-size:13px; color:var(--muted); }
+  .toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:8px; }
+  select { font:inherit; padding:6px; }
+  #connectHint { margin:0 0 16px; }
+  #firmwareHint { margin:0 0 16px; padding:10px 14px; border:1px solid #e8ce9e;
+                  border-radius:9px; background:#fff8e9; color:#684719; }
+  #firmwareHint a { color:inherit; font-weight:600; }
+  .kv b { text-align:right; }
+  button { font:inherit; font-size:13px; padding:8px 15px; border-radius:9px;
+           border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background:var(--ink); color:#fff; border-color:var(--ink); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+
+  .layout { display:grid; grid-template-columns:1fr 320px; gap:16px; }
+  @media (max-width:820px){ .layout{ grid-template-columns:1fr; } }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px 18px; }
+  .kv { display:flex; justify-content:space-between; padding:6px 0; border-top:1px dashed var(--line); font-size:13px; }
+  .kv:first-child { border-top:none; }
+  .kv b { font-variant-numeric:tabular-nums; }
+
+  /* 3D：容器给透视，板子保留 3D，用加速度驱动 rotateX / rotateY */
+  .stage { display:flex; align-items:center; justify-content:center; min-height:300px;
+           background:radial-gradient(400px 260px at 50% 40%, #eef4fb, #f7f9fc);
+           border:1px solid var(--line); border-radius:14px; perspective:900px; }
+  .board { width:230px; height:160px; border-radius:12px; transform-style:preserve-3d;
+           background:linear-gradient(145deg,#22303f,#131c26); border:1px solid #2f3f52;
+           box-shadow:0 16px 30px rgba(20,30,45,.22); transition:transform .08s linear;
+           display:flex; align-items:center; justify-content:center; }
+  .screen { width:170px; height:96px; border-radius:6px; background:#05070a;
+            color:#dbeafe; font:12px/1.5 ui-monospace,Menlo,monospace; padding:10px; }
+
+  #log { margin-top:14px; background:#1c2430; color:#cfd8e3; border-radius:10px;
+         padding:12px; height:110px; overflow-y:auto; font:12px/1.7 ui-monospace,Menlo,monospace; }
+  #log .err { color:#ff9a8f; } #log .ok { color:#7fe0b0; } #log .warn { color:#ffcc7a; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>掌控板互动网页 · 最小模板</h1>
+    <span class="muted">Web Serial 直连 · 无需服务器</span>
+    <span id="status" role="status">未连接</span>
+  </header>
+
+  <div class="toolbar">
+    <label for="protocol">连接模式</label>
+    <select id="protocol">
+      <option value="auto">自动识别</option>
+      <option value="micropython">mPython 官方固件</option>
+      <option value="firmata">FirmataExpress</option>
+    </select>
+    <button id="btnConnect" class="primary">连接掌控板</button>
+    <button id="btnDisconnect" hidden>断开连接</button>
+    <button id="btnDemo">演示数据</button>
+  </div>
+
+  <p id="connectHint" class="muted">mPython 采样期间会中断板上正在运行的程序，通过 USB 读取数据。</p>
+  <p id="firmwareHint" role="status" hidden>
+    已检测到掌控板，但收不到可用的传感器数据，常见原因是固件不兼容。
+    请到 <a href="https://online.mpython.cn/" target="_blank" rel="noopener noreferrer">mPython 在线平台</a>
+    选择对应板型，更新固件后回到本页重新连接。
+  </p>
+
+  <div class="layout">
+    <div class="stage">
+      <div class="board" id="board">
+        <div class="screen">
+          <div id="scr1">正在检测光线数据</div>
+          <div id="scr2">光照 --</div>
+          <div id="scr3">--</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="kv"><span>光照</span><b id="vLight">--</b></div>
+      <div class="kv"><span>声音（原始值）</span><b id="vMic">--</b></div>
+      <div class="kv"><span>加速度 X/Y/Z（mg）</span><b id="vAcc">--</b></div>
+      <div class="kv"><span>合加速度</span><b id="vMag">--</b></div>
+      <div class="kv"><span>角速度 X/Y/Z（°/s）</span><b id="vGyro">--</b></div>
+      <div class="kv"><span>磁场 X/Y/Z（mG）</span><b id="vMagnetic">--</b></div>
+      <div class="kv"><span>罗盘（°）</span><b id="vHeading">--</b></div>
+      <div class="kv"><span>按键 A / B</span><b id="vBtn">--</b></div>
+      <div class="kv"><span>手势</span><b id="vGesture">--</b></div>
+      <div class="kv"><span>触摸</span><b id="vTouch">--</b></div>
+      <div class="kv"><span>触摸原始值 P/Y/T/H/O/N</span><b id="vTouchRaw">--</b></div>
+      <div class="kv"><span>OLED 亮度设置</span><b id="vBrightness">--</b></div>
+      <div class="kv"><span>设备计时（ms）</span><b id="vTicks">--</b></div>
+      <div class="kv"><span>帧率</span><b id="vFps">--</b></div>
+    </div>
+  </div>
+
+  <div id="log"></div>
+
+<script src="board-serial.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  const TOUCH_KEYS = ['P', 'Y', 'T', 'H', 'O', 'N'];
+  const valueIds = ['vLight', 'vMic', 'vAcc', 'vMag', 'vGyro', 'vMagnetic', 'vHeading',
+    'vBtn', 'vGesture', 'vTouch', 'vTouchRaw', 'vBrightness', 'vTicks', 'vFps', 'scr3'];
+  const GESTURE = { 0:'无',1:'朝上',2:'朝下',3:'向左',4:'向右',5:'正面朝上',
+                    6:'正面朝下',7:'失重',8:'3g',9:'6g',10:'8g',11:'摇晃' };
+
+  function log(msg, kind = '') {
+    const d = document.createElement('div');
+    d.className = kind;
+    d.textContent = `[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] ${msg}`;
+    const messages = $('log');
+    messages.appendChild(d);
+    if (messages.childElementCount > 100) messages.firstElementChild.remove();
+    $('log').scrollTop = $('log').scrollHeight;
+  }
+  const setStatus = t => { $('status').textContent = t; };
+
+  // ---------- 帧解析：这里改造成你要驱动的元素 ----------
+  const state = { frames: [], angleX: 0, angleY: 0, targetX: 0, targetY: 0 };
+
+  function handleSample(sample) {
+    const { light, lightUnit, sound, accel, gyro, mag, heading, buttons, gesture, touch,
+      oledBrightness, ticksMs } = sample;
+    const text = value => value ?? '—';
+    const axisText = values => values?.join(' / ') ?? '—';
+    const pressedText = value => value == null ? '—' : value ? '按下' : '松开';
+    const lightText = light == null ? '—' : lightUnit === 'lx' ? `${light} lx` : `${light} / 4095`;
+    const pads = TOUCH_KEYS.map(key => touch?.[key]);
+    const pressedPads = TOUCH_KEYS.filter((_, index) => pads[index]?.pressed === true);
+    const gestureText = sample.gestureEncoding === 'firmata' || typeof gesture === 'string'
+      ? GESTURE[gesture] ?? text(gesture) : text(gesture);
+
+    const now = performance.now();
+    state.frames.push(now);
+    while (state.frames.length && now - state.frames[0] > 1000) state.frames.shift();
+
+    $('vLight').textContent = lightText;
+    $('vMic').textContent = text(sound);
+    $('vAcc').textContent = axisText(accel);
+    $('vMag').textContent = accel ? Math.round(Math.hypot(...accel)) + ' mg' : '—';
+    $('vGyro').textContent = axisText(gyro);
+    $('vMagnetic').textContent = axisText(mag);
+    $('vHeading').textContent = text(heading);
+    $('vBtn').textContent = `${pressedText(buttons?.A)} / ${pressedText(buttons?.B)}`;
+    $('vGesture').textContent = gestureText;
+    $('vTouch').textContent = pressedPads.length ? pressedPads.join(' ') :
+      pads.some(pad => typeof pad?.pressed === 'boolean') ? '无' : '—';
+    $('vTouchRaw').textContent = pads.some(pad => pad?.raw != null)
+      ? pads.map(pad => text(pad?.raw)).join(' / ') : '—';
+    $('vBrightness').textContent = text(oledBrightness);
+    $('vTicks').textContent = text(ticksMs);
+    $('vFps').textContent = state.frames.length + ' 帧/秒';
+    $('scr2').textContent = `光照 ${lightText}`;
+    $('scr3').textContent = gestureText;
+
+    const [ax, ay] = accel ?? [0, 0];
+    // 左右倾读 Y 轴、前后倾读 X 轴（按掌控板实测；如方向相反，改这里的正负号）。
+    state.targetX = clamp(Math.asin(clamp(-ax / 1000, -1, 1)) * 180 / Math.PI, -70, 70);
+    state.targetY = clamp(Math.asin(clamp(-ay / 1000, -1, 1)) * 180 / Math.PI, -70, 70);
+    $('board').style.borderColor = buttons?.A ? '#3b82f6' : '#2f3f52';
+    window.dispatchEvent(new CustomEvent('handpy-web:sample', { detail: sample }));
+  }
+
+  (function render() {
+    state.angleX += (state.targetX - state.angleX) * 0.18;
+    state.angleY += (state.targetY - state.angleY) * 0.18;
+    $('board').style.transform =
+      `rotateX(${state.angleX.toFixed(1)}deg) rotateY(${state.angleY.toFixed(1)}deg)`;
+    requestAnimationFrame(render);
+  })();
+
+  // ---------- 串口 ----------
+  const connectButton = $('btnConnect');
+  const disconnectButton = $('btnDisconnect');
+  const demoButton = $('btnDemo');
+  const firmwareHint = $('firmwareHint');
+  const serialAvailable = 'serial' in navigator;
+  let connection = null;
+  let demoTimer = null;
+
+  function resetReadings() {
+    state.frames.length = 0;
+    state.targetX = state.targetY = 0;
+    $('board').style.borderColor = '';
+    for (const id of valueIds) {
+      $(id).textContent = '--';
+    }
+    $('scr2').textContent = '光照 --';
+  }
+
+  async function disconnect(session, status = '已断开') {
+    if (!session || session.closing) return;
+    session.closing = true;
+    disconnectButton.disabled = true;
+    if (session.reader) {
+      try { await session.reader.cancel(); } catch {}
+      try { await session.readTask; } catch {}
+    }
+    if (session.writer) {
+      try { await session.sensorLink?.leaveRaw(); } catch {}
+      session.writer.releaseLock();
+      session.writer = null;
+    }
+    try { await session.port.close(); } catch (error) {
+      if (error.name !== 'InvalidStateError') log('关闭串口失败：' + error.message, 'warn');
+    } finally {
+      connection = null;
+      resetReadings();
+      setStatus(status);
+      connectButton.disabled = false;
+      disconnectButton.hidden = true;
+      $('protocol').disabled = demoButton.disabled = false;
+    }
+  }
+
+  async function readPort(session) {
+    const reader = session.reader;
+    try {
+      while (!session.closing) {
+        const { value, done } = await reader.read();
+        if (done || session.closing) break;
+        if (value?.length) session.sensorLink.receive(value);
+      }
+    } finally {
+      reader.releaseLock();
+      session.reader = null;
+    }
+  }
+
+  async function connect() {
+    if (!serialAvailable || !window.HandpyWeb || connection || connectButton.disabled) return;
+    if (demoTimer !== null) demo();
+    firmwareHint.hidden = true;
+    const mode = $('protocol').value;
+    connectButton.disabled = demoButton.disabled = $('protocol').disabled = true;
+    setStatus('请选择掌控板串口');
+    let phase = '选择串口';
+    let session;
+    try {
+      // 让浏览器列出可用端口，包括 ESP 原生 USB Serial/JTAG（303A:1001）。
+      const port = await navigator.serial.requestPort();
+      const { usbVendorId, usbProductId } = port.getInfo();
+      const nativeUsb = usbVendorId === 0x303A && usbProductId === 0x1001;
+      phase = '打开串口';
+      setStatus('正在打开串口…');
+      await port.open({ baudRate: 115200 });
+      session = { port, closing: false, receivedSample: false };
+      connection = session;
+      disconnectButton.disabled = false;
+      disconnectButton.hidden = false;
+      resetReadings();
+      setStatus('串口已打开，等待传感器数据…');
+      const usbId = value => value?.toString(16).toUpperCase().padStart(4, '0') ?? '未知';
+      log(`串口已打开（115200，USB ${usbId(usbVendorId)}:${usbId(usbProductId)}）`);
+
+      // 外置串口桥使用板子的原有启动时序，原生 USB 不主动切换复位信号。
+      if (!nativeUsb) {
+        try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch {}
+      }
+      if (session.closing) return;
+      phase = '传感器连接';
+      session.writer = port.writable.getWriter();
+      session.sensorLink = HandpyWeb.createSensorLink({
+        writer: session.writer, nativeUsb, mode, closing: () => session.closing,
+        onProgress: setStatus,
+        onProtocol(name) {
+          setStatus(`实时数据 · ${name}`);
+          log(`已识别 ${name}，正在读取板载传感器`, 'ok');
+        },
+        onSample(sample) {
+          session.receivedSample = true;
+          handleSample(sample);
+        },
+      });
+      session.reader = port.readable.getReader();
+      session.readTask = readPort(session);
+      session.readTask.then(() => {
+        if (!session.closing) {
+          log('串口读取已停止，可重新连接。', 'warn');
+          void disconnect(session, '串口读取已停止');
+        }
+      }, error => {
+        if (!session.closing) {
+          log('读取中断：' + error.message, 'warn');
+          void disconnect(session, '串口读取中断');
+        }
+      });
+      await session.sensorLink.run();
+    } catch (error) {
+      if (session?.closing) return;
+      if (phase === '选择串口' && error.name === 'NotFoundError') {
+        setStatus('未选择串口');
+        log('未选择串口。如果列表为空，请确认 Windows 设备管理器仍显示掌控板的 COM 端口。', 'warn');
+        return;
+      }
+      if (session && !session.receivedSample) {
+        log(`${phase}失败：${error.message}`, 'warn');
+        await disconnect(session, '已检测到掌控板，暂无传感器数据');
+        firmwareHint.hidden = false;
+        return;
+      }
+      const advice = session
+        ? '请检查 USB 连接后重试。'
+        : '请关闭占用串口的程序，然后重新连接。';
+      log(`${phase}失败：${error.message}。${advice}`, 'err');
+      if (session) await disconnect(session, `${phase}失败`);
+      else setStatus(`${phase}失败`);
+    } finally {
+      if (!session) connectButton.disabled = demoButton.disabled = $('protocol').disabled = false;
+    }
+  }
+
+  function demo() {
+    firmwareHint.hidden = true;
+    if (demoTimer !== null) {
+      clearInterval(demoTimer);
+      demoTimer = null;
+      demoButton.textContent = '演示数据';
+      resetReadings();
+      setStatus('未连接');
+      return;
+    }
+    setStatus('演示数据');
+    log('演示模式，画面显示合成数据');
+    demoButton.textContent = '停止演示';
+    let t = 0;
+    demoTimer = setInterval(() => {
+      t += 0.2;
+      const ax = Math.round(600 * Math.sin(t));
+      const ay = Math.round(500 * Math.cos(t * 0.8));
+      const az = Math.round(-Math.sqrt(1e6 - ax * ax - ay * ay));
+      handleSample({ light: Math.round(300 + 210 * Math.sin(t)), lightUnit: 'lx',
+        sound: Math.round(70 + 40 * Math.cos(t * 2)), accel: [ax, ay, az],
+        gyro: [0, Math.round(50 * Math.cos(t)), 0], mag: [240, -130, 380],
+        heading: 28, buttons: { A: false, B: false },
+        touch: Object.fromEntries(TOUCH_KEYS.map((key, i) => [key, { raw: 28000 + i * 100, pressed: false }])),
+        ticksMs: Math.round(t * 500), source: 'demo' });
+    }, 100);
+  }
+
+  connectButton.addEventListener('click', connect);
+  disconnectButton.addEventListener('click', () => void disconnect(connection));
+  demoButton.addEventListener('click', demo);
+  window.addEventListener('pagehide', () => {
+    if (connection) void disconnect(connection);
+  });
+  if (!serialAvailable) {
+    connectButton.disabled = true;
+    log('此浏览器不支持 Web Serial，可用「演示数据」查看效果', 'warn');
+  }
+  if (!window.HandpyWeb) {
+    connectButton.disabled = true;
+    log('采样脚本未加载。请将 board-serial.js 放回 HTML 的同一目录。', 'err');
+  } else log('模板就绪，可以连接掌控板或点演示数据');
+})();
+</script>
+</body>
+</html>

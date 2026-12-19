@@ -1,0 +1,2662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>年龄魔法镜 · 照见你的童年与未来</title>
+<meta name="description" content="年龄魔法镜：打开摄像头，拖动魔法棒，在童年与未来之间自由穿梭。纯本地处理，照片不上传。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='35%25' r='75%25'%3E%3Cstop offset='0' stop-color='%23fff3c9'/%3E%3Cstop offset='0.55' stop-color='%23f6d488'/%3E%3Cstop offset='1' stop-color='%23c4913f'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cellipse cx='32' cy='33' rx='21' ry='26' fill='url(%23g)' stroke='%237a5423' stroke-width='4'/%3E%3Cellipse cx='32' cy='33' rx='14' ry='19' fill='%23120829'/%3E%3Cpath d='M40 12l2.4 5.2L48 19l-5.6 1.8L40 26l-2.4-5.2L32 19l5.6-1.8z' fill='%23fff3c9'/%3E%3C/svg%3E">
+<style>
+/* ============ base ============ */
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --bg0:#070313; --bg1:#120829; --bg2:#1e0f3f;
+  --gold:#f6d488; --gold-hi:#fff3c9; --gold-lo:#c4913f; --gold-deep:#7a5423;
+  --cream:#fff3df; --ink:#2a1a10;
+  --rose:#ff9ecb; --cyan:#8fe7ff; --lav:#b9a4ff; --amber:#ffb65c;
+  --line:rgba(246,212,136,.28);
+  --serif:"Noto Serif CJK SC","Noto Serif SC","Songti SC","STSong","Source Han Serif SC","SimSun",serif;
+  --sans:"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --num:Georgia,"Times New Roman","Noto Serif",serif;
+  --pad:clamp(11px,1.45vw,18px);
+  --stage-pad:clamp(12px,1.5vw,20px);
+}
+html,body{height:100%}
+body{
+  margin:0; color:var(--cream); font-family:var(--sans);
+  background:
+    radial-gradient(1200px 800px at 50% 8%, #2a1456 0%, rgba(42,20,86,0) 60%),
+    radial-gradient(900px 700px at 12% 90%, #1a1048 0%, rgba(26,16,72,0) 62%),
+    radial-gradient(900px 700px at 90% 82%, #2b0f3e 0%, rgba(43,15,62,0) 60%),
+    linear-gradient(180deg,#0b051d 0%, #100726 46%, #080313 100%);
+  overflow:hidden; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+button{font-family:inherit; color:inherit; cursor:pointer; border:none; background:none; padding:0}
+button:focus-visible, input:focus-visible, a:focus-visible{outline:2px solid var(--gold); outline-offset:3px}
+::selection{background:rgba(246,212,136,.35); color:#fff}
+[hidden]{display:none !important}
+
+/* ============ background layers ============ */
+#starfield{position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none}
+.nebula{position:fixed; z-index:0; border-radius:50%; filter:blur(70px); pointer-events:none; opacity:.55; mix-blend-mode:screen}
+.nebula.n1{width:46vw; height:46vw; left:-14vw; top:-16vw; background:radial-gradient(circle at 50% 50%, rgba(120,72,220,.55), rgba(120,72,220,0) 68%); animation:nebulaDrift 22s ease-in-out infinite alternate}
+.nebula.n2{width:40vw; height:40vw; right:-12vw; top:10vh; background:radial-gradient(circle at 50% 50%, rgba(255,130,190,.34), rgba(255,130,190,0) 68%); animation:nebulaDrift 26s ease-in-out infinite alternate-reverse}
+.nebula.n3{width:52vw; height:38vw; left:24vw; bottom:-20vw; background:radial-gradient(circle at 50% 50%, rgba(70,140,255,.30), rgba(70,140,255,0) 68%); animation:nebulaDrift 30s ease-in-out infinite alternate}
+@keyframes nebulaDrift{from{transform:translate3d(-2%,-1%,0) scale(1)}to{transform:translate3d(2%,2%,0) scale(1.08)}}
+
+.astrolabe{position:fixed; z-index:0; left:50%; top:51%; width:min(86vw,980px); aspect-ratio:1; transform:translate(-50%,-50%); pointer-events:none; opacity:.8}
+.astrolabe .ring{position:absolute; border-radius:50%; border:1px solid rgba(246,212,136,.16)}
+.astrolabe .r1{inset:0; border-style:dashed; animation:spin 160s linear infinite}
+.astrolabe .r2{inset:10%; border-color:rgba(246,212,136,.12)}
+.astrolabe .r3{inset:24%; border:1px dashed rgba(255,158,203,.13); animation:spin 110s linear infinite reverse}
+.astrolabe::before{content:""; position:absolute; inset:3%; border-radius:50%;
+  background:repeating-conic-gradient(from 0deg, rgba(246,212,136,.34) 0deg .45deg, transparent .45deg 5deg);
+  -webkit-mask:radial-gradient(circle, transparent 66.6%, #000 66.9%, #000 68.4%, transparent 68.7%);
+  mask:radial-gradient(circle, transparent 66.6%, #000 66.9%, #000 68.4%, transparent 68.7%);
+  animation:spin 200s linear infinite;
+}
+.astrolabe::after{content:""; position:absolute; inset:31%; border-radius:50%;
+  background:radial-gradient(circle, rgba(246,212,136,.07) 0%, rgba(246,212,136,0) 70%);
+  border:1px solid rgba(246,212,136,.10)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ============ layout ============ */
+.app{position:relative; z-index:2; height:100dvh; display:flex; flex-direction:column; overflow:hidden}
+
+/* ---- topbar ---- */
+.topbar{
+  flex:none; display:grid; grid-template-columns:1fr auto 1fr; grid-template-areas:"brand oracle right";
+  align-items:center; column-gap:16px; padding:clamp(10px,1.6vh,20px) clamp(16px,2.8vw,40px) 4px;
+}
+.brand{grid-area:brand; justify-self:start; display:flex; align-items:center; gap:12px; min-width:0}
+.brand-mark{
+  width:46px; height:46px; flex:none; border-radius:50%; display:grid; place-items:center;
+  background:radial-gradient(circle at 34% 28%, #fff6d8 0%, #f6d488 28%, #b98338 62%, #5d3c16 100%);
+  color:#2b1740; font-size:22px; line-height:1;
+  box-shadow:0 0 0 1px rgba(255,243,201,.7), 0 0 0 4px rgba(246,212,136,.12), 0 0 22px rgba(246,200,120,.4), inset 0 -3px 6px rgba(60,30,0,.4);
+  animation:markGlow 4.5s ease-in-out infinite;
+}
+@keyframes markGlow{0%,100%{box-shadow:0 0 0 1px rgba(255,243,201,.7), 0 0 0 4px rgba(246,212,136,.12), 0 0 18px rgba(246,200,120,.32), inset 0 -3px 6px rgba(60,30,0,.4)}50%{box-shadow:0 0 0 1px rgba(255,243,201,.85), 0 0 0 5px rgba(246,212,136,.16), 0 0 30px rgba(246,200,120,.55), inset 0 -3px 6px rgba(60,30,0,.4)}}
+.brand h1{margin:0; font-family:var(--serif); font-size:clamp(19px,2vw,27px); font-weight:900; letter-spacing:3px; line-height:1.15; white-space:nowrap;
+  background:linear-gradient(180deg,#fffbea 0%,#ffe8b0 46%,#eebc64 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+  filter:drop-shadow(0 2px 10px rgba(255,190,90,.25));}
+.brand p{margin:4px 0 0; font-size:10.5px; letter-spacing:2.2px; color:rgba(226,212,255,.56); white-space:nowrap; text-transform:uppercase}
+
+.oracle{grid-area:oracle; justify-self:center; position:relative; text-align:center; padding:2px 24px 4px; min-width:0}
+.oracle::before{content:""; position:absolute; inset:-12px -30px -14px; background:radial-gradient(ellipse at 50% 55%, rgba(246,196,110,.14), rgba(246,196,110,0) 68%); pointer-events:none; z-index:-1}
+.oracle-head{display:flex; align-items:center; justify-content:center; gap:10px; font-family:var(--serif); font-size:11px; letter-spacing:4px; color:#d8b77c; text-indent:4px}
+.oracle-head::before,.oracle-head::after{content:""; width:36px; height:1px; background:linear-gradient(90deg, rgba(246,212,136,0), rgba(246,212,136,.7))}
+.oracle-head::after{background:linear-gradient(90deg, rgba(246,212,136,.7), rgba(246,212,136,0))}
+.oracle-main{display:flex; align-items:center; justify-content:center; gap:14px; margin-top:1px}
+.age{display:flex; align-items:baseline; font-family:var(--num); font-weight:700; line-height:.95; font-variant-numeric:tabular-nums; white-space:nowrap;
+  filter:drop-shadow(0 3px 14px rgba(255,186,80,.34));}
+.age-num{display:inline-block; min-width:1.28em; text-align:right; font-size:clamp(44px,5vw,64px); letter-spacing:-1px;
+  background:linear-gradient(180deg,#fffdf2 0%,#ffeab4 40%,#f5c068 74%,#cd8f3a 100%); -webkit-background-clip:text; background-clip:text; color:transparent;}
+.age-num.pop{animation:agePop .42s cubic-bezier(.2,1.5,.4,1)}
+@keyframes agePop{0%{transform:scale(.86) rotate(-2deg); filter:brightness(1.5)}55%{transform:scale(1.14) rotate(1.5deg)}100%{transform:scale(1) rotate(0)}}
+.age .unit{font-family:var(--serif); font-size:15px; font-weight:700; color:#f0cf92; margin-left:5px; letter-spacing:1px}
+.oracle-side{text-align:left; padding-left:14px; border-left:1px solid rgba(246,212,136,.26); min-width:178px}
+.stage-pill{display:inline-block; font-size:11px; letter-spacing:2px; padding:2px 10px 2px 12px; border-radius:999px; border:1px solid rgba(246,212,136,.38); color:#ffe6b0; background:rgba(246,212,136,.1); transition:all .3s}
+.age-copy{display:block; margin-top:4px; font-family:var(--serif); font-size:clamp(14px,1.25vw,17px); font-weight:700; letter-spacing:1.5px; color:#fff1d6; white-space:nowrap; text-shadow:0 0 18px rgba(255,200,120,.25)}
+.oracle[data-mood="child"] .stage-pill{color:#ffd9ee; border-color:rgba(255,158,203,.55); background:rgba(255,158,203,.14)}
+.oracle[data-mood="child"] .age-copy{color:#ffe4f2; text-shadow:0 0 18px rgba(255,158,203,.35)}
+.oracle[data-mood="child"] .age-num{background:linear-gradient(180deg,#fffafd 0%,#ffe1ef 38%,#ffb3d6 76%,#e58ab8 100%); -webkit-background-clip:text; background-clip:text}
+.oracle[data-mood="old"] .stage-pill{color:#ffe0ad; border-color:rgba(255,182,92,.6); background:rgba(255,182,92,.14)}
+.oracle[data-mood="old"] .age-copy{color:#ffe9c9; text-shadow:0 0 18px rgba(255,170,80,.35)}
+.oracle[data-mood="old"] .age-num{background:linear-gradient(180deg,#fff9ea 0%,#ffe3b0 38%,#eab268 74%,#b7793a 100%); -webkit-background-clip:text; background-clip:text}
+
+.top-right{grid-area:right; justify-self:end; display:flex; align-items:center; gap:10px; min-width:0}
+.privacy-badge{display:inline-flex; align-items:center; gap:7px; font-size:12px; letter-spacing:.6px; color:#e9dcc4; padding:8px 14px; border-radius:999px; border:1px solid rgba(246,212,136,.26); background:linear-gradient(180deg,rgba(40,26,80,.55),rgba(18,10,42,.55)); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); white-space:nowrap; box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.privacy-badge svg{width:13px; height:13px; color:var(--gold); flex:none}
+.privacy-badge b{color:#ffe4ad; font-weight:700}
+
+/* ---- stage & mirror ---- */
+.stage{flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; padding:24px var(--stage-pad) 0}
+.mirror-wrap{display:flex; flex-direction:column; align-items:center; justify-content:center; max-height:100%}
+.mirror-frame{
+  position:relative; width:min(860px,86vw); padding:var(--pad); border-radius:36px;
+  background:
+    linear-gradient(135deg,#5f4119 0%,#c9a45a 8%,#fff0bf 19%,#d2a655 29%,#7c5725 41%,#e6c377 53%,#fff5cf 64%,#c59646 76%,#75501f 88%,#4d3313 100%);
+  box-shadow:
+    0 0 0 1px rgba(255,243,205,.62),
+    0 0 0 4px rgba(40,24,8,.9),
+    0 0 0 5px rgba(246,212,136,.34),
+    0 24px 60px rgba(0,0,0,.66),
+    0 0 80px rgba(246,196,110,.16),
+    inset 0 2px 2px rgba(255,250,232,.85),
+    inset 0 -4px 7px rgba(46,25,6,.72);
+  isolation:isolate;
+}
+.mirror-frame::before{content:""; position:absolute; inset:calc(var(--pad) - 6px); border-radius:24px; border:2px solid rgba(52,31,9,.72); box-shadow:inset 0 0 0 1px rgba(255,243,205,.55), 0 0 0 1px rgba(255,243,205,.32); pointer-events:none; z-index:5}
+.mirror-frame::after{content:""; position:absolute; inset:0; border-radius:36px; pointer-events:none; z-index:4;
+  background:linear-gradient(118deg, rgba(255,255,255,.34) 0%, rgba(255,255,255,.06) 12%, rgba(255,255,255,0) 24%, rgba(255,255,255,0) 76%, rgba(255,255,255,.1) 92%, rgba(255,255,255,0) 100%);
+  mix-blend-mode:soft-light;}
+.mirror-screen{
+  position:relative; width:100%; aspect-ratio:4/3; border-radius:21px; overflow:hidden; background:#07030f;
+  border:3px solid #2a1707;
+  box-shadow:inset 0 0 0 2px rgba(255,226,164,.22), inset 0 0 46px rgba(0,0,0,.72), 0 0 0 1px rgba(255,238,190,.28);
+}
+.mirror-screen canvas#view{position:absolute; inset:0; width:100%; height:100%; display:block; object-fit:cover; background:#07030f}
+.mirror-screen.mode-image canvas#view{object-fit:contain}
+.glass{position:absolute; inset:0; z-index:3; pointer-events:none; border-radius:inherit;
+  background:linear-gradient(116deg, rgba(255,255,255,.13) 0%, rgba(255,255,255,.035) 13%, rgba(255,255,255,0) 26%, rgba(255,255,255,0) 80%, rgba(255,255,255,.05) 100%);
+  mix-blend-mode:screen;}
+.glass::after{content:""; position:absolute; inset:0; box-shadow:inset 0 0 30px rgba(0,0,0,.55); border-radius:inherit}
+.mirror-screen.dragging{outline:3px dashed rgba(255,220,150,.9); outline-offset:-10px}
+
+/* crest / corners / plaque */
+.crest{position:absolute; z-index:7; top:calc(var(--pad) * -1 - 15px); left:50%; transform:translateX(-50%); width:clamp(104px,10.4vw,142px); height:auto; pointer-events:none;
+  filter:drop-shadow(0 4px 5px rgba(0,0,0,.55)) drop-shadow(0 0 12px rgba(255,200,110,.35))}
+.corner{position:absolute; z-index:6; width:clamp(46px,4.9vw,66px); height:clamp(46px,4.9vw,66px); color:#472c0b; pointer-events:none;
+  filter:drop-shadow(0 1px 0 rgba(255,244,208,.62)) drop-shadow(0 0 5px rgba(255,220,150,.22)); opacity:.92}
+.corner.tl{top:2px; left:2px}
+.corner.tr{top:2px; right:2px; transform:scaleX(-1)}
+.corner.bl{bottom:2px; left:2px; transform:scaleY(-1)}
+.corner.br{bottom:2px; right:2px; transform:scale(-1,-1)}
+.plaque{position:absolute; z-index:8; left:50%; bottom:-17px; transform:translateX(-50%); display:flex; align-items:center; gap:9px; white-space:nowrap;
+  padding:7px 22px 8px; border-radius:999px; font-family:var(--serif); font-size:clamp(11px,1vw,13px); font-weight:700; letter-spacing:3.5px; color:#ffe9b8;
+  background:linear-gradient(180deg,#3a2352 0%,#1d1035 100%); border:1px solid rgba(246,212,136,.6);
+  box-shadow:0 0 0 3px rgba(24,12,40,.85), 0 8px 18px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,240,200,.22);}
+.plaque span{color:var(--gold); font-size:10px; text-shadow:0 0 8px rgba(255,210,120,.8)}
+.frame-caption{flex:none; margin-top:24px; min-height:22px; font-family:var(--serif); font-size:clamp(12px,1.05vw,14px); letter-spacing:2.5px; color:rgba(236,222,255,.62); text-align:center; text-shadow:0 2px 10px rgba(0,0,0,.5); transition:opacity .3s}
+.frame-caption b{color:#ffe4ad; font-weight:700}
+
+/* overlays inside the screen */
+.screen-overlay{position:absolute; inset:0; z-index:9; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:clamp(14px,2.2vw,30px);
+  opacity:0; visibility:hidden; pointer-events:none; transition:opacity .35s ease, visibility .35s ease;
+  background:radial-gradient(ellipse at 50% 42%, rgba(42,22,86,.9) 0%, rgba(13,7,34,.94) 68%, rgba(6,3,16,.97) 100%)}
+.screen-overlay.show{opacity:1; visibility:visible; pointer-events:auto}
+.screen-overlay.passive{pointer-events:none !important}
+.screen-overlay.noface{background:radial-gradient(ellipse at 50% 45%, rgba(22,11,52,.72) 0%, rgba(8,4,22,.88) 100%); backdrop-filter:blur(2.5px); -webkit-backdrop-filter:blur(2.5px); pointer-events:none !important}
+.screen-overlay.noface .ov-actions{pointer-events:auto !important}
+.ov-kicker{font-family:var(--serif); font-size:clamp(10px,.95vw,12px); letter-spacing:4px; color:#d9b982; margin-bottom:8px}
+.ov-title{margin:0; font-family:var(--serif); font-weight:900; font-size:clamp(19px,2.15vw,28px); letter-spacing:2px; line-height:1.3;
+  background:linear-gradient(180deg,#fffbea 0%,#ffe7b0 52%,#ecb85f 100%); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 3px 12px rgba(255,190,90,.28))}
+.ov-sub{margin:8px 0 0; max-width:34em; font-size:clamp(12px,1.12vw,14.5px); line-height:1.75; color:rgba(236,226,250,.78); letter-spacing:.5px}
+.ov-actions{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:clamp(12px,1.8vw,20px)}
+.ov-note{margin-top:11px; font-size:clamp(10px,.9vw,11.5px); letter-spacing:.8px; color:rgba(220,206,240,.52); display:flex; align-items:center; gap:5px}
+.ov-note svg{width:11px; height:11px; color:var(--gold); flex:none}
+
+/* orb */
+.orb{position:relative; width:clamp(58px,6vw,84px); aspect-ratio:1; border-radius:50%; margin-bottom:clamp(8px,1.2vw,14px); flex:none;
+  background:radial-gradient(circle at 34% 28%, #fffbe8 0%, #ffe6a8 16%, #ffb9d9 36%, #a877ff 62%, #46208f 84%, #1b0b40 100%);
+  box-shadow:0 0 0 1px rgba(255,240,200,.65), 0 0 0 5px rgba(246,212,136,.13), 0 0 34px rgba(190,140,255,.55), inset -8px -10px 18px rgba(20,5,50,.6), inset 4px 5px 10px rgba(255,255,255,.35);
+  animation:orbFloat 4.2s ease-in-out infinite}
+.orb::before{content:""; position:absolute; left:20%; top:13%; width:26%; height:17%; border-radius:50%; background:rgba(255,255,255,.75); filter:blur(2px); transform:rotate(-28deg)}
+.orb::after{content:"✦"; position:absolute; right:-16%; top:-10%; font-size:.42em; color:#ffe6a8; text-shadow:0 0 10px #ffcf7a, 0 0 20px #ffb0d0; animation:twinkle 2.4s ease-in-out infinite}
+@keyframes orbFloat{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-7px) rotate(1.5deg)}}
+@keyframes twinkle{0%,100%{opacity:.35; transform:scale(.8) rotate(0)}50%{opacity:1; transform:scale(1.15) rotate(25deg)}}
+.orb.thinking{animation:orbPulse 1.25s ease-in-out infinite}
+@keyframes orbPulse{0%,100%{transform:scale(1); filter:brightness(1)}50%{transform:scale(1.07); filter:brightness(1.25)}}
+
+.loader-ring{position:absolute; inset:-11px; border-radius:50%; border:2px solid rgba(246,212,136,.16); border-top-color:var(--gold); border-right-color:rgba(255,158,203,.8); animation:spin 1.1s linear infinite}
+.orb-wrap{position:relative; display:inline-block; flex:none}
+
+/* noface icon */
+.lost-orb{position:relative; width:clamp(62px,6.4vw,88px); aspect-ratio:1; margin-bottom:10px; flex:none; display:grid; place-items:center}
+.lost-orb svg{width:100%; height:100%; overflow:visible}
+.lost-orb .mag{animation:bob 2.8s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-7px) rotate(3deg)}}
+.noface .ov-title{background:linear-gradient(180deg,#fff6fb 0%,#ffd9ee 46%,#ffb0d4 100%); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 3px 14px rgba(255,140,200,.32))}
+.noface .ov-actions{margin-top:14px}
+
+/* flash */
+.flash{position:absolute; inset:0; z-index:20; background:#fff; opacity:0; pointer-events:none}
+.flash.go{animation:flashAnim .62s ease-out}
+@keyframes flashAnim{0%{opacity:0}12%{opacity:.92}100%{opacity:0}}
+
+/* buttons */
+.btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; border-radius:999px; font-weight:700; letter-spacing:1px; white-space:nowrap; transition:transform .18s ease, box-shadow .18s ease, filter .18s ease, background .2s; user-select:none}
+.btn-ic{width:16px; height:16px; flex:none; display:inline-block; vertical-align:-2px}
+.btn-ic use{pointer-events:none}
+.btn:active{transform:translateY(1px) scale(.985)}
+.btn-gold{color:#3a2208; background:linear-gradient(180deg,#fff6d8 0%,#ffe2a0 38%,#f3c067 76%,#d79c45 100%); border:1px solid rgba(255,248,225,.9);
+  box-shadow:0 8px 22px rgba(246,180,80,.32), 0 0 0 4px rgba(246,212,136,.1), inset 0 1px 0 rgba(255,255,255,.8), inset 0 -2px 4px rgba(140,84,20,.32);}
+.btn-gold:hover{filter:brightness(1.05); transform:translateY(-1px); box-shadow:0 12px 28px rgba(246,180,80,.42), 0 0 0 5px rgba(246,212,136,.14), inset 0 1px 0 rgba(255,255,255,.85)}
+.btn-ghost{color:#ffe6b4; background:rgba(255,255,255,.035); border:1px solid rgba(246,212,136,.42); box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.btn-ghost:hover{background:rgba(246,212,136,.12); border-color:rgba(246,212,136,.72); transform:translateY(-1px)}
+.btn:disabled{opacity:.55; cursor:not-allowed; transform:none; filter:saturate(.7)}
+.btn-lg{padding:12px 24px; font-size:15px}
+.btn-md{padding:10px 20px; font-size:14px}
+.btn-sm{padding:8px 15px; font-size:12.5px}
+.btn[disabled]{pointer-events:none}
+
+/* ---- deck / wand slider ---- */
+.deck{
+  flex:none; position:relative; z-index:5; width:min(1000px, calc(100% - 24px)); margin:6px auto max(12px, env(safe-area-inset-bottom));
+  display:flex; align-items:center; gap:clamp(14px,2.2vw,30px); padding:clamp(8px,1.1vw,13px) clamp(14px,2vw,26px) clamp(8px,1.05vw,12px);
+  border-radius:28px; border:1px solid rgba(246,212,136,.24);
+  background:linear-gradient(180deg, rgba(44,28,88,.66) 0%, rgba(19,11,44,.82) 100%);
+  box-shadow:0 18px 48px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,240,200,.12), 0 0 0 1px rgba(10,5,25,.55);
+  backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+}
+.deck::before{content:""; position:absolute; inset:5px; border-radius:23px; border:1px solid rgba(246,212,136,.08); pointer-events:none}
+.slider-block{flex:1; min-width:0}
+.slider-top{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 4px; margin-bottom:-3px}
+.side-tag{display:inline-flex; align-items:baseline; gap:6px; padding:3px 10px; border-radius:999px; font-family:var(--serif); font-size:13px; font-weight:700; letter-spacing:1.5px; color:rgba(232,220,250,.55); transition:color .25s, text-shadow .25s, background .2s; white-space:nowrap}
+.side-tag small{font-family:var(--sans); font-size:10px; font-weight:500; letter-spacing:1px; color:rgba(230,214,250,.4); transition:color .25s}
+.side-tag:hover{background:rgba(246,212,136,.08); color:#ffe8b6}
+.side-tag:hover small{color:rgba(255,225,170,.75)}
+.side-tag.child.active{color:#ffc7e5; text-shadow:0 0 14px rgba(255,150,205,.5)}
+.side-tag.child.active small{color:rgba(255,205,232,.78)}
+.side-tag.old.active{color:#ffd9a2; text-shadow:0 0 14px rgba(255,180,95,.5)}
+.side-tag.old.active small{color:rgba(255,220,170,.78)}
+.now-btn{display:inline-flex; align-items:center; gap:4px; font-size:11.5px; letter-spacing:1.5px; color:rgba(255,232,190,.72); padding:4px 11px; border-radius:999px; border:1px solid rgba(246,212,136,.22); background:rgba(246,212,136,.06); transition:all .2s}
+.now-btn .btn-ic{width:12px; height:12px}
+.now-btn:hover{background:rgba(246,212,136,.16); color:#fff0cf}
+.now-btn.active{color:#2c1a08; background:linear-gradient(180deg,#ffe9b8,#eebd6a); border-color:rgba(255,244,214,.8); box-shadow:0 0 14px rgba(246,190,100,.35)}
+
+.wand-slider{position:relative; height:82px; margin:0; --p:.5; --wand-a:#ffe08a; --wand-b:#ffb347; --wand-c:#fffbe6; --wand-glow:rgba(255,205,120,.65)}
+.wand-slider[data-mood="child"]{--wand-a:#ffd0ea; --wand-b:#ff8ec9; --wand-c:#e8fbff; --wand-glow:rgba(255,150,215,.7)}
+.wand-slider[data-mood="old"]{--wand-a:#ffe6c2; --wand-b:#c98b4b; --wand-c:#fff7ea; --wand-glow:rgba(255,175,95,.65)}
+.wand-slider .rail{position:absolute; left:34px; right:34px; top:32px; height:8px; border-radius:99px; background:rgba(255,255,255,.11); box-shadow:inset 0 1px 2px rgba(0,0,0,.6), 0 0 0 1px rgba(246,212,136,.12); overflow:hidden}
+.wand-slider .rail-fill{position:absolute; left:0; top:0; bottom:0; width:calc(var(--p) * 100%); border-radius:99px;
+  background:linear-gradient(90deg, #ff9fd0 0%, #ffd0c0 26%, #ffe3a2 50%, #f6c16c 70%, #d9964a 100%);
+  box-shadow:0 0 14px rgba(255,196,120,.6), 0 0 4px rgba(255,255,255,.5) inset}
+.wand-slider .rail::after{content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg, rgba(255,255,255,.0) 0 18px, rgba(255,255,255,.16) 18px 19px); opacity:.5; pointer-events:none}
+.wand-slider .rail-glow{position:absolute; left:34px; right:34px; top:28px; height:16px; border-radius:99px; background:linear-gradient(90deg, rgba(255,158,203,.28), rgba(246,212,136,.28), rgba(255,170,90,.26)); filter:blur(8px); pointer-events:none}
+.rail-ticks{position:absolute; left:34px; right:34px; top:32px; height:8px; pointer-events:none}
+.rail-ticks i{position:absolute; top:50%; width:4px; height:4px; border-radius:50%; background:rgba(255,246,225,.65); transform:translate(-50%,-50%); box-shadow:0 0 6px rgba(255,240,200,.7)}
+.rail-ticks i:nth-child(1){left:0}.rail-ticks i:nth-child(2){left:50%}.rail-ticks i:nth-child(3){left:100%}
+
+.wand{position:absolute; top:3px; left:calc(34px + (100% - 68px) * var(--p)); width:60px; height:82px; transform:translateX(-50%); pointer-events:none; z-index:3;
+  filter:drop-shadow(0 5px 6px rgba(0,0,0,.45)) drop-shadow(0 0 9px var(--wand-glow)); transition:filter .3s}
+.wand svg{width:100%; height:100%; display:block; overflow:visible}
+.wand .halo{position:absolute; left:50%; top:39%; width:74px; height:74px; border-radius:50%; transform:translate(-50%,-50%); pointer-events:none;
+  background:radial-gradient(circle, var(--wand-glow) 0%, rgba(255,255,255,0) 68%); opacity:.65; animation:haloPulse 2.4s ease-in-out infinite; z-index:-1}
+@keyframes haloPulse{0%,100%{transform:translate(-50%,-50%) scale(.86); opacity:.5}50%{transform:translate(-50%,-50%) scale(1.15); opacity:.85}}
+.wand .sp{position:absolute; color:var(--wand-c); font-size:12px; line-height:1; text-shadow:0 0 8px var(--wand-glow); animation:sparkFloat 2.6s ease-in-out infinite; pointer-events:none}
+.wand .sp.s1{left:-8px; top:0; animation-delay:-.4s; font-size:10px}
+.wand .sp.s2{right:-10px; top:14px; animation-delay:-1.3s; font-size:13px}
+.wand .sp.s3{left:2px; top:-9px; animation-delay:-2s; font-size:8px}
+@keyframes sparkFloat{0%,100%{opacity:.2; transform:translateY(2px) scale(.75) rotate(0)}50%{opacity:1; transform:translateY(-4px) scale(1.1) rotate(30deg)}}
+.wand-slider input[type=range]{position:absolute; left:20px; top:3px; width:calc(100% - 40px); height:66px; margin:0; padding:0; background:transparent; -webkit-appearance:none; appearance:none; z-index:5; cursor:grab; opacity:0; touch-action:pan-y}
+.wand-slider input[type=range]:active{cursor:grabbing}
+.wand-slider input[type=range]::-webkit-slider-runnable-track{height:66px; background:transparent; border:none}
+.wand-slider input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; appearance:none; width:30px; height:66px; background:transparent; border:none}
+.wand-slider input[type=range]::-moz-range-track{height:66px; background:transparent; border:none}
+.wand-slider input[type=range]::-moz-range-thumb{width:30px; height:66px; background:transparent; border:none; border-radius:0}
+.wand-slider:focus-within .rail{box-shadow:inset 0 1px 2px rgba(0,0,0,.6), 0 0 0 1px rgba(255,236,190,.55), 0 0 18px rgba(255,210,130,.35)}
+
+.deck-actions{flex:none; display:flex; flex-direction:column; align-items:stretch; gap:8px; width:clamp(200px,21vw,236px)}
+.btn-snap{padding:11px 18px; border-radius:20px; justify-content:flex-start; gap:11px; text-align:left}
+.snap-ico{width:27px; height:27px; flex:none; display:grid; place-items:center; filter:drop-shadow(0 2px 3px rgba(120,60,0,.3))}
+.snap-ico svg{width:26px; height:26px; display:block; color:#5f3810}
+.snap-text{display:flex; flex-direction:column; gap:1px; line-height:1.2}
+.snap-text b{font-family:var(--serif); font-size:17px; letter-spacing:2.5px; font-weight:900}
+.snap-text small{font-size:10px; font-weight:500; letter-spacing:1.2px; color:rgba(78,46,12,.72)}
+.btn-snap.busy .snap-ico{animation:spin 1s linear infinite}
+.mini-actions{display:flex; gap:7px; justify-content:center}
+.mini-btn{flex:1; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:6px 8px; border-radius:999px; font-size:11.5px; letter-spacing:.6px; color:rgba(240,226,250,.8); border:1px solid rgba(246,212,136,.2); background:rgba(255,255,255,.035); transition:all .2s; white-space:nowrap}
+.mini-btn:hover{color:#ffe6b4; border-color:rgba(246,212,136,.5); background:rgba(246,212,136,.1)}
+.mini-btn .btn-ic{width:12px; height:12px}
+.local-note{display:flex; align-items:center; justify-content:center; gap:5px; font-size:10.5px; letter-spacing:.5px; color:rgba(222,208,242,.5); white-space:nowrap}
+.local-note svg{width:11px; height:11px; color:var(--gold); opacity:.8; flex:none}
+
+/* ---- modal ---- */
+.modal{position:fixed; inset:0; z-index:80; display:flex; align-items:center; justify-content:center; padding:18px}
+.modal[hidden]{display:none}
+.modal-backdrop{position:absolute; inset:0; background:rgba(5,2,14,.8); backdrop-filter:blur(9px); -webkit-backdrop-filter:blur(9px); opacity:0; transition:opacity .3s}
+.modal.open .modal-backdrop{opacity:1}
+.modal-card{position:relative; width:min(940px,96vw); max-height:94dvh; overflow:auto; padding:clamp(16px,2vw,26px) clamp(14px,2vw,28px) 18px; border-radius:26px; text-align:center;
+  background:linear-gradient(180deg, rgba(46,29,90,.96) 0%, rgba(19,11,44,.98) 100%); border:1px solid rgba(246,212,136,.42);
+  box-shadow:0 30px 90px rgba(0,0,0,.7), 0 0 0 5px rgba(10,5,24,.7), inset 0 1px 0 rgba(255,240,200,.16);
+  transform:translateY(14px) scale(.97); opacity:0; transition:transform .32s cubic-bezier(.2,.9,.3,1.1), opacity .28s}
+.modal.open .modal-card{transform:none; opacity:1}
+.modal-close{position:absolute; right:12px; top:12px; width:34px; height:34px; border-radius:50%; border:1px solid rgba(246,212,136,.3); color:#f4dfb6; font-size:15px; display:grid; place-items:center; background:rgba(255,255,255,.04); transition:all .2s; z-index:2}
+.modal-close:hover{background:rgba(246,212,136,.16); transform:rotate(90deg)}
+.modal-kicker{font-family:var(--serif); font-size:11px; letter-spacing:4px; color:#d9b982; margin-bottom:5px}
+.modal-card h2{margin:0 0 12px; font-family:var(--serif); font-size:clamp(20px,2.3vw,27px); font-weight:900; letter-spacing:2.5px; color:#ffe9b8}
+.strip-preview{border-radius:12px; overflow:hidden; border:1px solid rgba(246,212,136,.35); box-shadow:0 14px 36px rgba(0,0,0,.5); background:#e9d7ba}
+.strip-preview img{display:block; width:100%; height:auto}
+.modal-actions{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:14px}
+.modal-hint{margin:10px 0 0; font-size:11.5px; line-height:1.7; color:rgba(228,214,248,.55); letter-spacing:.4px}
+
+/* ---- toast ---- */
+.toast{position:fixed; z-index:95; left:50%; bottom:clamp(22px,4vh,44px); transform:translate(-50%, 16px); opacity:0; pointer-events:none; max-width:88vw;
+  padding:10px 20px; border-radius:999px; font-size:13px; letter-spacing:.8px; color:#fff1d2; background:linear-gradient(180deg,rgba(52,32,96,.96),rgba(20,11,46,.98)); border:1px solid rgba(246,212,136,.48); box-shadow:0 14px 36px rgba(0,0,0,.5), 0 0 24px rgba(246,190,100,.15); transition:opacity .28s, transform .28s; text-align:center}
+.toast.show{opacity:1; transform:translate(-50%,0)}
+.shake{animation:shake .5s ease}
+@keyframes shake{0%,100%{transform:translateX(0)}18%{transform:translateX(-7px) rotate(-.5deg)}36%{transform:translateX(6px) rotate(.4deg)}54%{transform:translateX(-5px)}72%{transform:translateX(4px)}88%{transform:translateX(-2px)}}
+.sr-only{position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0}
+
+/* ============ responsive ============ */
+@media (max-width:760px){
+  body{overflow:hidden}
+  .topbar{grid-template-columns:1fr auto; grid-template-areas:"brand right" "oracle oracle"; row-gap:4px; padding:10px 14px 2px; column-gap:8px}
+  .brand{gap:9px}
+  .brand-mark{width:36px; height:36px; font-size:17px}
+  .brand h1{font-size:19px; letter-spacing:2px}
+  .brand p{font-size:8px; letter-spacing:1.2px; margin-top:2px}
+  .privacy-badge{font-size:10px; padding:6px 9px; gap:5px; letter-spacing:.2px}
+  .privacy-badge .long{display:none}
+  .oracle{padding:0 10px 2px}
+  .oracle-head{font-size:9.5px; letter-spacing:3px; gap:7px}
+  .oracle-head::before,.oracle-head::after{width:22px}
+  .age-num{font-size:44px}
+  .age .unit{font-size:13px}
+  .oracle-side{min-width:0; padding-left:10px}
+  .age-copy{font-size:13.5px; letter-spacing:.8px; margin-top:3px}
+  .stage{padding:14px 12px 0}
+  .mirror-frame{border-radius:28px}
+  .mirror-screen{aspect-ratio:3/4; border-radius:17px}
+  .mirror-frame::before{border-radius:20px}
+  .plaque{bottom:-15px; padding:5px 16px 6px; letter-spacing:2.5px; font-size:11px}
+  .frame-caption{font-size:11.5px; letter-spacing:1.5px; margin-top:22px}
+  .deck{flex-direction:column; align-items:stretch; gap:6px; width:calc(100% - 16px); margin:4px auto max(8px, env(safe-area-inset-bottom)); padding:8px 14px 10px; border-radius:24px}
+  .deck::before{border-radius:19px}
+  .slider-top{padding:0 0; margin-bottom:-5px}
+  .side-tag{font-size:12px; padding:2px 5px; gap:4px}
+  .side-tag small{font-size:9.5px}
+  .now-btn{font-size:10.5px; padding:3px 9px}
+  .wand-slider{height:78px}
+  .wand-slider .rail{top:29px}
+  .wand-slider .rail-glow{top:25px}
+  .rail-ticks{top:29px}
+  .wand{top:0}
+  .wand-slider input[type=range]{top:0}
+  .deck-actions{flex-direction:row; align-items:center; width:auto; gap:8px}
+  .btn-snap{flex:1.35; padding:8px 12px; border-radius:16px; gap:8px; justify-content:center}
+  .snap-ico{width:23px; height:23px}
+  .snap-ico svg{width:22px; height:22px}
+  .snap-text b{font-size:15px; letter-spacing:2px}
+  .snap-text small{font-size:9px; letter-spacing:.6px}
+  .mini-actions{flex:1; gap:6px}
+  .mini-btn{font-size:10.5px; padding:7px 5px; gap:3px}
+  .local-note{display:none}
+  .ov-actions .btn-lg{padding:10px 18px; font-size:13.5px}
+  .ov-sub{font-size:12px; line-height:1.65}
+  .modal{padding:10px}
+  .modal-card{border-radius:20px}
+}
+@media (max-width:380px){
+  .brand p{display:none}
+  .age-num{font-size:38px}
+  .age-copy{font-size:12.5px}
+  .snap-text small{display:none}
+}
+@media (max-height:640px) and (min-width:761px){
+  .topbar{padding-top:8px}
+  .brand p{display:none}
+  .deck{margin-bottom:8px; padding-top:8px; padding-bottom:8px}
+  .wand-slider{height:76px}
+  .frame-caption{margin-top:20px}
+}
+@media (prefers-reduced-motion:reduce){
+  .astrolabe .ring,.astrolabe::before,.nebula,.orb,.orb.thinking,.brand-mark,.lost-orb .mag,.wand .halo,.wand .sp{animation:none !important}
+  .age-num.pop{animation-duration:.01s}
+  *{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+
+<canvas id="starfield" aria-hidden="true"></canvas>
+<div class="nebula n1" aria-hidden="true"></div>
+<div class="nebula n2" aria-hidden="true"></div>
+<div class="nebula n3" aria-hidden="true"></div>
+<div class="astrolabe" aria-hidden="true">
+  <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="crestGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff5d2"/><stop offset=".35" stop-color="#f4d183"/><stop offset=".64" stop-color="#b98536"/><stop offset="1" stop-color="#ffe8aa"/>
+    </linearGradient>
+    <symbol id="filigree" viewBox="0 0 80 80">
+      <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 75 C5 38 22 10 66 6"/>
+        <path d="M13 58 C13 34 29 19 54 14 C44 22 41 34 49 41 C57 47 68 42 67 31 C66 22 55 21 52 30 C50 36 55 41 61 39"/>
+        <path d="M20 68 C28 57 41 54 50 61 C42 63 34 69 31 77"/>
+        <path d="M5 75 C10 67 18 64 25 66"/>
+      </g>
+      <g fill="currentColor">
+        <circle cx="66" cy="6" r="3.2"/><circle cx="31" cy="77" r="2.4"/><circle cx="5" cy="75" r="2.8"/><circle cx="25" cy="66" r="1.8"/>
+      </g>
+    </symbol>
+    <symbol id="ic-lock" viewBox="0 0 24 24">
+      <rect x="4.5" y="10.5" width="15" height="10.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.9"/>
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+      <circle cx="12" cy="15.8" r="1.5" fill="currentColor"/>
+    </symbol>
+    <symbol id="ic-mag" viewBox="0 0 96 96">
+      <circle cx="41" cy="41" r="25" fill="rgba(255,214,236,.08)" stroke="#ffd0e8" stroke-width="3.2"/>
+      <circle cx="41" cy="41" r="18.5" fill="none" stroke="rgba(255,208,232,.35)" stroke-width="1.4" stroke-dasharray="2 6" stroke-linecap="round"/>
+      <path d="M41 27.5 L45.2 37 L55 41 L45.2 45 L41 54.5 L36.8 45 L27 41 L36.8 37 Z" fill="#fff3d0"/>
+      <path d="M59.5 59.5 L78 78" stroke="#f6d488" stroke-width="7" stroke-linecap="round"/>
+      <path d="M59.5 59.5 L78 78" stroke="#fff3d0" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+      <path d="M76 16 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z" fill="#c9f3ff"/>
+      <path d="M14 22 l1.4 4 4 1.4 -4 1.4 -1.4 4 -1.4 -4 -4 -1.4 4 -1.4z" fill="#ffd0e8"/>
+    </symbol>
+    <symbol id="ic-camera" viewBox="0 0 24 24">
+      <path d="M4 7.5h3l1.2-2h7.6L17 7.5h3a1.8 1.8 0 0 1 1.8 1.8v8.4A1.8 1.8 0 0 1 20 19.5H4a1.8 1.8 0 0 1-1.8-1.8V9.3A1.8 1.8 0 0 1 4 7.5Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+      <circle cx="12" cy="13.3" r="3.4" fill="none" stroke="currentColor" stroke-width="1.9"/>
+      <circle cx="18" cy="10.3" r="1" fill="currentColor"/>
+    </symbol>
+    <symbol id="ic-spark" viewBox="0 0 24 24"><path d="M12 2.5 14.2 9.8 21.5 12 14.2 14.2 12 21.5 9.8 14.2 2.5 12 9.8 9.8Z" fill="currentColor"/></symbol>
+    <symbol id="ic-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 15.5v3A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="ic-download" viewBox="0 0 24 24"><path d="M12 4v12m0 0 5-5m-5 5-5-5M4 17v1.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.2L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.2L20 15.5M20 20v-4.5h-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="ic-reset" viewBox="0 0 24 24"><path d="M4.5 9.5A8 8 0 1 1 4 14M4.5 5v4.5H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">✦</div>
+      <div>
+        <h1>年龄魔法镜</h1>
+        <p>AGE MIRROR · 照见你的童年与暮年</p>
+      </div>
+    </div>
+
+    <div class="oracle" id="oracle" data-mood="now" aria-live="off">
+      <div class="oracle-head">魔 法 年 龄</div>
+      <div class="oracle-main">
+        <div class="age"><span class="age-num" id="ageNum">28</span><span class="unit">岁</span></div>
+        <div class="oracle-side">
+          <span class="stage-pill" id="stagePill">现在的我</span>
+          <span class="age-copy" id="ageCopy">现在的你，刚刚好</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="top-right">
+      <div class="privacy-badge" title="所有画面仅在你的浏览器本地处理，摄像头与照片都不会上传">
+        <svg><use href="#ic-lock"/></svg>
+        <span><b>纯本地处理</b><span class="long"> · 照片不上传</span></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="mirror-wrap">
+      <div class="mirror-frame" id="mirrorFrame">
+        <svg class="crest" viewBox="0 0 180 84" aria-hidden="true">
+          <g fill="none" stroke="url(#crestGold)" stroke-width="2.2" stroke-linecap="round">
+            <path d="M28 54 C44 54 52 44 58 36 C64 28 74 26 82 32"/>
+            <path d="M152 54 C136 54 128 44 122 36 C116 28 106 26 98 32"/>
+            <path d="M40 62 C52 62 60 54 66 48"/>
+            <path d="M140 62 C128 62 120 54 114 48"/>
+            <path d="M21 46 C30 46 36 42 40 36"/>
+            <path d="M159 46 C150 46 144 42 140 36"/>
+          </g>
+          <g fill="url(#crestGold)">
+            <circle cx="21" cy="46" r="2.6"/><circle cx="159" cy="46" r="2.6"/>
+            <circle cx="40" cy="36" r="2"/><circle cx="140" cy="36" r="2"/>
+            <circle cx="28" cy="54" r="2"/><circle cx="152" cy="54" r="2"/>
+            <path d="M90 9 L96.4 30 L117.5 36.5 L96.4 43 L90 64 L83.6 43 L62.5 36.5 L83.6 30 Z"/>
+          </g>
+          <circle cx="90" cy="36.5" r="20" fill="none" stroke="url(#crestGold)" stroke-width="1.5" stroke-dasharray="2 5" opacity=".8"/>
+          <circle cx="90" cy="36.5" r="5" fill="#2a1740"/>
+          <circle cx="90" cy="36.5" r="2" fill="#fff3d0"/>
+        </svg>
+        <svg class="corner tl" aria-hidden="true"><use href="#filigree"/></svg>
+        <svg class="corner tr" aria-hidden="true"><use href="#filigree"/></svg>
+        <svg class="corner bl" aria-hidden="true"><use href="#filigree"/></svg>
+        <svg class="corner br" aria-hidden="true"><use href="#filigree"/></svg>
+
+        <div class="mirror-screen" id="mirrorScreen">
+          <canvas id="view" width="880" height="660" aria-label="年龄魔法镜画面"></canvas>
+          <div class="glass" aria-hidden="true"></div>
+
+          <!-- start -->
+          <div class="screen-overlay show" id="ovStart">
+            <div class="orb" aria-hidden="true"></div>
+            <div class="ov-kicker">✦ 欢迎来到年龄魔法镜 ✦</div>
+            <h2 class="ov-title">魔镜魔镜，照见我的童年与暮年</h2>
+            <p class="ov-sub">打开摄像头，拖动魔法棒，<br>看看 3 岁的你和 80 岁的你长什么样。</p>
+            <div class="ov-actions">
+              <button class="btn btn-gold btn-lg" id="startBtn"><svg class="btn-ic"><use href="#ic-spark"/></svg>点亮魔镜 · 开启摄像头</button>
+              <button class="btn btn-ghost btn-lg" id="startUploadBtn">没有摄像头？上传照片</button>
+            </div>
+            <div class="ov-note"><svg><use href="#ic-lock"/></svg>纯本地处理 · 照片不会离开你的设备</div>
+          </div>
+
+          <!-- loading -->
+          <div class="screen-overlay passive" id="ovLoading">
+            <div class="orb-wrap"><div class="orb thinking" aria-hidden="true"></div><div class="loader-ring" aria-hidden="true"></div></div>
+            <div class="ov-kicker" style="margin-top:16px">✦ 魔镜正在施法 ✦</div>
+            <h2 class="ov-title" id="loadingTitle">正在唤醒魔镜…</h2>
+            <p class="ov-sub" id="loadingSub">第一次唤醒需要加载魔法引擎，请稍候片刻</p>
+          </div>
+
+          <!-- camera denied / fallback -->
+          <div class="screen-overlay" id="ovFallback">
+            <div class="orb" aria-hidden="true"></div>
+            <div class="ov-kicker">✦ 没关系，魔法还有 Plan B ✦</div>
+            <h2 class="ov-title" id="fallbackTitle">魔镜没拿到摄像头权限</h2>
+            <p class="ov-sub" id="fallbackText">摄像头权限被拒绝啦。上传一张正脸照片，年龄魔法一样生效～</p>
+            <div class="ov-actions">
+              <button class="btn btn-gold btn-lg" id="fallbackUploadBtn"><svg class="btn-ic"><use href="#ic-upload"/></svg>上传照片施法</button>
+              <button class="btn btn-ghost btn-lg" id="retryCamBtn"><svg class="btn-ic"><use href="#ic-refresh"/></svg>再试一次摄像头</button>
+            </div>
+            <div class="ov-note"><svg><use href="#ic-lock"/></svg>照片只在本地处理，不会上传</div>
+          </div>
+
+          <!-- no face -->
+          <div class="screen-overlay noface passive" id="ovNoFace">
+            <div class="lost-orb" aria-hidden="true">
+              <svg class="mag" viewBox="0 0 96 96"><use href="#ic-mag"/></svg>
+            </div>
+            <div class="ov-kicker">✦ 魔镜雾蒙蒙的 ✦</div>
+            <h2 class="ov-title">魔法找不到你啦</h2>
+            <p class="ov-sub" id="noFaceSub">把脸凑近一点、光线亮一点，<br>让魔镜好好看清你～</p>
+            <div class="ov-actions">
+              <button class="btn btn-gold btn-md" id="noFaceUploadBtn"><svg class="btn-ic"><use href="#ic-upload"/></svg>换一张照片</button>
+            </div>
+          </div>
+
+          <!-- engine error -->
+          <div class="screen-overlay" id="ovError">
+            <div class="orb" aria-hidden="true"></div>
+            <div class="ov-kicker">✦ 魔法信号中断 ✦</div>
+            <h2 class="ov-title">魔法引擎加载失败</h2>
+            <p class="ov-sub" id="errorText">没能加载 MediaPipe 魔法引擎。请检查网络连接后重试，魔法需要它来识别你的脸。</p>
+            <div class="ov-actions">
+              <button class="btn btn-gold btn-lg" id="reloadBtn"><svg class="btn-ic"><use href="#ic-refresh"/></svg>重新加载魔镜</button>
+            </div>
+            <div class="ov-note"><svg><use href="#ic-lock"/></svg>纯本地处理 · 照片不会离开你的设备</div>
+          </div>
+
+          <div class="flash" id="flash" aria-hidden="true"></div>
+        </div>
+
+        <div class="plaque"><span>✦</span> 照见时光的魔镜 <span>✦</span></div>
+      </div>
+      <div class="frame-caption" id="frameCaption">拖动手中的 <b>魔法棒</b>，向左回到童年，向右去往未来</div>
+    </div>
+  </main>
+
+  <section class="deck" aria-label="年龄魔法控制台">
+    <div class="slider-block">
+      <div class="slider-top">
+        <button class="side-tag child" id="tagChild" type="button" data-val="0">童年的我<small>3 岁</small></button>
+        <button class="now-btn active" id="nowBtn" type="button"><svg class="btn-ic"><use href="#ic-reset"/></svg>回到现在</button>
+        <button class="side-tag old" id="tagOld" type="button" data-val="200">未来的我<small>80 岁</small></button>
+      </div>
+      <div class="wand-slider" id="wandSlider" data-mood="now">
+        <div class="rail-glow" aria-hidden="true"></div>
+        <div class="rail" aria-hidden="true"><div class="rail-fill"></div></div>
+        <div class="rail-ticks" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="wand" id="wand" aria-hidden="true">
+          <div class="halo"></div>
+          <span class="sp s1">✦</span><span class="sp s2">✦</span><span class="sp s3">✧</span>
+          <svg viewBox="0 0 64 82">
+            <defs>
+              <linearGradient id="wandHandle" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0" stop-color="#2b1454"/><stop offset=".3" stop-color="#7a4cc4"/><stop offset=".48" stop-color="#ffe3a4"/><stop offset=".6" stop-color="#4a2785"/><stop offset="1" stop-color="#1f0d3d"/>
+              </linearGradient>
+              <radialGradient id="wandStar" cx=".42" cy=".36" r=".7">
+                <stop offset="0" stop-color="var(--wand-c)"/><stop offset=".5" stop-color="var(--wand-a)"/><stop offset="1" stop-color="var(--wand-b)"/>
+              </radialGradient>
+            </defs>
+            <g transform="rotate(-7 32 42)">
+              <rect x="27.2" y="34" width="9.6" height="42" rx="4.8" fill="url(#wandHandle)" stroke="#ffe6a8" stroke-width="1.5"/>
+              <rect x="27.2" y="55" width="9.6" height="4.2" fill="#ffe6a8" opacity=".8"/>
+              <rect x="27.2" y="67" width="9.6" height="2.6" fill="#ffe6a8" opacity=".5"/>
+              <circle cx="32" cy="39" r="6.4" fill="#f6d488" stroke="#7a5423" stroke-width="1"/>
+              <path d="M32 11 L36.6 28.4 L54 33 L36.6 37.6 L32 55 L27.4 37.6 L10 33 L27.4 28.4 Z" fill="url(#wandStar)" stroke="#fff6dd" stroke-width="1.6" stroke-linejoin="round"/>
+              <circle cx="32" cy="33" r="3.4" fill="#fffdf2"/>
+            </g>
+          </svg>
+        </div>
+        <input type="range" id="range" min="0" max="200" step="1" value="100" aria-label="年龄魔法滑杆：向左变回童年，向右走向未来">
+      </div>
+    </div>
+
+    <div class="deck-actions">
+      <button class="btn btn-gold btn-snap" id="snapBtn" type="button" aria-label="📸 合影留念" title="📸 合影留念">
+        <span class="snap-ico" aria-hidden="true"><svg><use href="#ic-camera"/></svg></span>
+        <span class="snap-text"><b><span class="sr-only">📸 </span><span id="snapLabel">合影留念</span></b><small>生成时光三联拍 · 可下载</small></span>
+      </button>
+      <div class="mini-actions">
+        <button class="mini-btn" id="deckUploadBtn" type="button"><svg class="btn-ic"><use href="#ic-upload"/></svg>上传照片</button>
+        <button class="mini-btn" id="deckCameraBtn" type="button" hidden><svg class="btn-ic"><use href="#ic-refresh"/></svg>开启摄像头</button>
+      </div>
+      <div class="local-note"><svg><use href="#ic-lock"/></svg>纯本地处理 · 照片不上传</div>
+    </div>
+  </section>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" hidden>
+
+<div class="modal" id="stripModal" hidden>
+  <div class="modal-backdrop" data-close="1"></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button class="modal-close" type="button" data-close="1" aria-label="关闭">✕</button>
+    <div class="modal-kicker">✦ 时光冲洗完成 ✦</div>
+    <h2 id="modalTitle">你的时光三联拍</h2>
+    <div class="strip-preview"><img id="stripImg" alt="童年、现在、未来的三联拍立得照片"></div>
+    <div class="modal-actions">
+      <button class="btn btn-gold btn-md" id="modalDownloadBtn" type="button">⬇ 保存三联拍</button>
+      <button class="btn btn-ghost btn-md" type="button" data-close="1">继续施法</button>
+    </div>
+    <p class="modal-hint">图片已自动开始下载；若没有弹出，请点「保存三联拍」。手机端也可以长按图片保存。<br>整张照片由你的浏览器本地合成，没有上传到任何服务器。</p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sr-only" id="liveRegion" aria-live="polite"></div>
+
+<script>
+/* =====================================================================
+   年龄魔法镜 · Age Mirror
+   - MediaPipe Face Mesh (468 landmarks) for face tracking
+   - Piecewise-affine triangle mesh warping (898 canonical triangles + outer ring)
+   - Continuous age magic from -1 (child) to +1 (elder)
+   - Everything runs locally in the browser. No uploads.
+   ===================================================================== */
+(function () {
+  'use strict';
+
+  /* ------------------------------ constants ------------------------------ */
+  const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+  const EYE_L = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
+  const EYE_R = [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466];
+  const LIPS_OUTER = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
+
+  /* 898 canonical triangles from MediaPipe's canonical_face_model.obj, packed as uint16 (little-endian) + base64 */
+  const TRI_B64 = 'rQCbAIUA9gAhAAcAfgGOAWoBBwHSAfkANAGfAUQBTgBfAL8AZAGFAQgBfwAiAKIAcAEIAYUBiwCiACIACwEAAC4BJQBIAAAACwAuAQAACwAAAEgAXQHDAV4BeAB5AOcAxAFeAcMB6ADnAHkACwEuAQ0BJQAnAEgALwENAS4BSQBIACcAZQFXAV4BgAB5AHIAFQFeAVcBLwByAHkAXgHEAWUBeQCAAOgAxQFlAcQB6QDoAIAAKwFNASkBRQBDAGgATAEpAU0BZwBoAEMArwCYAIwBrwCrAJgAeQGMAZgAlACYAKsAfQGAAX4BmgCbAJ0AjgF+AYABrQCdAJsAGAFbAUoBMgBlAHYAXAFKAVsBdwB2AGUADQEvAQ4BJwAoAEkAMAEOAS8BSgBJACgACQBQAZcACQCXAGsAUQGXAFABbABrAJcAWAEWAWgBcwCDADAAFwFoARYBMQAwAIMABgGvAaIBIADCANMAqAGiAa8BzADTAMIAMAGYAQ4BSgAoALgAmQEOAZgBuQC4ACgAEAE2AZcBKgC3AFAAnwGXATYBvwBQALcAQgEOAZoBXAC6ACgAmQGaAQ4BuQAoALoAWwHBAVwBdgB3AOUAwgFcAcEB5gDlAHcAsgGwAa4B1gDSANQApgGuAbABygDUANIAOQE6ARIAUwASAFQAEQASADoBEQBUABIAMwF3ATIBTQBMAJIAIwEyAXcBPQCSAEwAAwGDAQQBHQAeAKAAhAEEAYMBoQCgAB4AHgGeAYABOACdAL4AjgGAAZ4BrQC+AJ0AogGoAZYBwgC2AMwATwGWAagBagDMALYAbwGgAWwBigCHAMAAsgFsAaAB1gDAAIcAhwGnAUcBpQBiAMsAZgFHAacBgQDLAGIAKgEtARwBRAA2AEcA+wAcAS0BFQBHADYABAATAQUABAAFAC0AGQEFABMBMwAtAAUA/gB1Af0AGAAXAJAAdgH9AHUBkQCQABcAQAFBATMBWgBNAFsAdwEzAUEBkgBbAE0AGAGpAZsBMgC7AM0AqwGbAakBzwDNALsApQE5AcgAyQDIAFMAEgDIADkBEgBTAMgATwFBAZYBagC2AFsAlQGWAUEBtQBbALYAlQFBAZQBtQC0AFsAQAGUAUEBWgBbALQAEQA6ARAAEQAQAFQAOwEQADoBVQBUABAAqQEKAaoBzQDOACQApwGqAQoBywAkAM4AcQGMAZABjACwAKsAeQGQAYwBlACrALAAhwENAUIBpQBcACcADgFCAQ0BKAAnAFwAoQHRAZ0BwQC9APUA0AGdAdEB9AD1AL0AAQECAYIBGwCfABwAgQGCAQIBngAcAJ8ABAGEAdMBHgD3AKEA0gHTAYQB9gChAPcA+ADIAaMBAwDEAOwAjwGjAcgBrgDsAMQATQEqAUwBaABnAEQAHAFMASoBNgBEAGcAHQEIAKEBNwDBAAgAqAChAQgAqAAIAMEAVAEFAVoBbwB1AB8AwAFaAQUB5AAfAHUAHQGhAbkBNwDdAMEAnQG5AaEBvQDBAN0ARwHMAUYBYgBhAPAASAFGAcwBYwDwAGEAFQFjAUkBLwBkAH4AcwFJAWMBjgB+AGQANQGIAbYBTwDaAKYAtwG2AYgB2wCmANoAfQF+AQABmgAaAJsAVQEAAX4BcACbABoAaAEXAaQBgwDGADEArQGkARcB0QAxAMYAbQFsAXsBiACWAIcAigF7AWwBqQCHAJYAYwEVAbUBfgDZAC8AVwG1ARUBcgAvANkAuwG8ARoB3wA0AOAAGwEaAbwBNQDgADQAGQETAWsBMwCGAC0AuAFrARMB3AAtAIYArwEGAYsB0wCqACAAcQGLAQYBjAAgAKoAUQErAVIBbABtAEUAKQFSASsBQwBFAG0ATwERAUEBagBbACsAdwFBAREBkgArAFsAXAHCAV0BdwB4AOYAwwFdAcIB5wDmAHgA0wFnAVYB9wBxAIIAvgFWAWcB4gCCAHEAGgEbAU4BNABpADUAJQFOARsBPwA1AGkA+gDKAc4BFADyAO4AzQHOAcoB8QDuAPIAFAFhASwBLgBGAHwAfwEsAWEBnAB8AEYARQEkAUQBYABfAD4ANAFEASQBTgA+AF8AGwEUASUBNQA/AC4ALAElARQBRgAuAD8AvwEIAVkB4wB0ACIAdAFZAQgBjwAiAHQAYAFZAVoBewB1AHQAVAFaAVkBbwB0AHUAAQATABIBAQAsABMAYgESARMAfQATACwA+AAZAcgBAwDsADMAawHIARkBhgAzAOwAqQGqAasBzQDPAM4AtAGrAaoB2ADOAM8AfAF9AfwAmQAWAJoAAAH8AH0BGgCaABYAhwGJAQ0BpQAnAKcACwENAYkBJQCnACcAxwCsAcgAxwDIANAApQHIAKwByQDQAMgASgFJAQoBZQAkAGQAcwEKAUkBjgBkACQApgGwAREBygArANQAHwERAbABOQDUACsAIgH6AEgBPABjABQAzgFIAfoA8gAUAGMAAgEeAYEBHACeADgAgAGBAR4BnQA4AJ4AVgG+AWEBcQB8AOIACQFhAb4BIwDiAHwAAQGCAQMBGwAdAJ8AgwEDAYIBoACfAB0ArgGmAa8B0gDTAMoAqAGvAaYBzADKANMAvQFWARQB4QAuAHEAYQEUAVYBfABxAC4AqAGmAU8BzABqAMoAEQFPAaYBKwDKAGoAMgEkATMBTABNAD4ARQEzASQBYAA+AE0AbgG/AWABiQB7AOMAWQFgAb8BdADjAHsALgEMAS8BSABJACYADwEvAQwBKQAmAEkAcwFmAQoBjgAkAIEApwEKAWYBywCBACQARwEmAcwBYgDwAEAAxwHMASYB6wBAAPAAJgFLARYBQAAwAGYAFwEWAUsBMQBmADAALwEPATABSQBKACkAEAEwAQ8BKgApAEoAqwG0AbIBzwDWANgAsAGyAbQB1ADYANYAMAEQAZgBSgC4ACoAlwGYARABtwAqALgAigGuAYsBqQCqANIArwGLAa4B0wDSAKoAiwFxAXoBqgCVAIwAkAF6AXEBsACMAJUAKAFOASsBQgBFAGkATQErAU4BaABpAEUAoQGoAF8BwQB6AKgABgBfAagABgCoAHoAGAGbAWABMgB7ALsAeAFgAZsBkwC7AHsAPwFAAUUBWQBgAFoAMwFFAUABTQBaAGAAHQEnAVABNwBrAEEAKAFQAScBQgBBAGsAlAFAAZMBtACzAFoAPwGTAUABWQBaALMASgFcAUkBZQBkAHcAXQFJAVwBeAB3AGQATgElAU0BaQBoAD8AKgFNASUBRAA/AGgAQwHGAW4BXQCJAOoAvwFuAcYB4wDqAIkAEAA7AQ8AEAAPAFUAPAEPADsBVgBVAA8ArQEXAWYB0QCBADEASwFmARcBZgAxAIEADwA8AQ4ADwAOAFYAPQEOADwBVwBWAA4ACAAdAQkACAAJADcAUAEJAB0BawA3AAkASQFdARUBZAAvAHgAXgEVAV0BeQB4AC8A/AD9AHwBFgCZABcAdgF8Af0AkQAXAJkAkgGTAT4BsgBYALMAPwE+AZMBWQCzAFgAXwEGAKMBegDEAAYAxQCjAQYAxQAGAMQARAE+AUUBXwBgAFgAPwFFAT4BWQBYAGAAjQFvAW0BrACIAIoAbAFtAW8BhwCKAIgAIAGzAY0BOgCsANcAbwGNAbMBigDXAKwAtgG3AVgB2gBzANsAFgFYAbcBMADbAHMADwE3ARABKQAqAFEANgEQATcBUABRACoABQAZAcMABQDDADMA+ADDABkBAwAzAMMAEQEfAXcBKwCSADkAIwF3AR8BPQA5AJIAjAGsAa8AqwCvANAAxwCvAKwBxwDQAK8ADAE4AQ8BJgApAFIANwEPATgBUQBSACkAvAG9ARsB4AA1AOEAFAEbAb0BLgDhADUA/gBTAXUBGACQAG4AhgF1AVMBowBuAJAAJwEaASgBQQBCADQATgEoARoBaQA0AEIAWgHAAVsBdQB2AOQAwQFbAcAB5QDkAHYAxgFkAb8B6gDjAH8ACAG/AWQBIgB/AOMAUAEoAVEBawBsAEIAKwFRASgBRQBCAGwAlwBRAQoAlwAKAGwAUgEKAFEBbQBsAAoAFgG3ASYBMABAANsAxwEmAbcB6wDbAEAAlwGfASQBtwA+AL8ANAEkAZ8BTgC/AD4AZgFzAa0BgQDRAI4AYwGtAXMBfgCOANEAWQF0AVQBdABvAI8ACQFUAXQBIwCPAG8AhAGGAdIBoQD2AKMA+QDSAYYBBwCjAPYAYAFaARgBewAyAHUAWwEYAVoBdgB1ADIAJwG6ARoBQQA0AN4AuwEaAboB3wDeADQAEwBeAGIBEwB9AF4AcgFiAV4AjQBeAH0AJwEdAboBQQDeADcAuQG6AR0B3QA3AN4AowHFAPgAxAADAMUAwwD4AMUAwwDFAAMAZwEHAf8AggAZACEA+QD/AAcBBwAhABkAEwESAbgBLQDcACwAyQG4ARIB7QAsANwALAF/AS0BRgBHAJwAcAEtAX8BiwCcAEcAoQFfAdEBwQD1AHoAnAHRAV8BvAB6APUA0gEHAdMB9gD3ACEAZwHTAQcBggAhAPcAhQH7AHABogCLABUALQFwAfsARwAVAIsAdgGCAXwBkQCZAJ8AgQF8AYIBngCfAJkAewGKAXoBlgCVAKkAiwF6AYoBqgCpAJUAXwGjAZwBegC8AMQAjwGcAaMBrgDEALwAqgFCAbQBzgDYAFwAmgG0AUIBugBcANgAgwF1AYQBoAChAJAAhgGEAXUBowCQAKEAiQFGAaQApwCkAGEAAgCkAEYBAgBhAKQAYgFyAc0BfQDxAI0AzgHNAXIB8gCNAPEAAAALAaQAAACkACUAiQGkAAsBpwAlAKQACwAMAC4BCwBIAAwADAEuAQwAJgAMAEgAggF2AYMBnwCgAJEAdQGDAXYBkACRAKAADAANAAwBDAAmAA0AOAEMAQ0AUgANACYAJQEsASoBPwBEAEYALQEqASwBRwBGAEQAVAEJAQUBbwAfACMAvgEFAQkB4gAjAB8AfAGBAX0BmQCaAJ4AgAF9AYEBnQCeAJoAGAFKAakBMgDNAGUACgGpAUoBJABlAM0ApwGHAaoBywDOAKUAQgGqAYcBXAClAM4ArQFjAaQB0QDGAH4AtQGkAWMB2QB+AMYAhwFHAYkBpQCnAGIARgGJAUcBYQBiAKcAyQG2AbgB7QDcANoAWAG4AbYBcwDaANwAfgFqAVUBmwBwAIUAzwFVAWoB8wCFAHAAyQHNAcsB7QDvAPEAygHLAc0B7gDxAO8AsgGuAWwB1gCHANIAigFsAa4BqQDSAIcAngHPAY4BvgCtAPMAagGOAc8BhQDzAK0ABgGsAXEBIACMANAAjAFxAawBqwDQAIwAyQESAc0B7QDxACwAYgHNARIBfQAsAPEAPAGTAT0BVgBXALMAkgE9AZMBsgCzAFcAOwGUATwBVQBWALQAkwE8AZQBswC0AFYAOgGVATsBVABVALUAlAE7AZUBtAC1AFUAOQGWAToBUwBUALYAlQE6AZYBtQC2AFQAogGWAaUBwgDJALYAOQGlAZYBUwC2AMkAbgGRAUMBiQBdALEAaQFDAZEBhACxAF0AmAGXATIBuABMALcAJAEyAZcBPgC3AEwAmAEyAZkBuAC5AEwAIwGZATIBPQBMALkAmgGZAR8BugA5ALkAIwEfAZkBPQC5ADkAtAGaAbAB2ADUALoAHwGwAZoBOQC6ANQAsgGgAasB1gDPAMAAmwGrAaABuwDAAM8ACAFwAXQBIgCPAIsAfwF0AXABnACLAI8AyQHLAbYB7QDaAO8ANQG2AcsBTwDvANoAYAF4AW4BewCJAJMAkQFuAXgBsQCTAIkABAABABMBBAAtAAEAEgETAQEALAABAC0ArAEGAaUB0ADJACAAogGlAQYBwgAgAMkARwFmASYBYgBAAIEASwEmAWYBZgCBAEAAbwGzAaABigDAANcAsQGgAbMB1QDXAMAAxwG3ASEB6wA7ANsAiAEhAbcBpgDbADsASAHOAUYBYwBhAPIAcgFGAc4BjQDyAGEARgFyAQIAYQACAI0AXgACAHIBXgCNAAIAzAHHATEB8ABLAOsAIQExAccBOwDrAEsAwAFTAcEB5ADlAG4A/gDBAVMBGABuAOUABQG+Af8AHwAZAOIAZwH/AL4BggDiABkAwQH+AMIB5QDmABgA/QDCAf4AFwAYAOYAwgH9AMMB5gDnABcA/ADDAf0AFgAXAOcAwwH8AMQB5wDoABYAAAHEAfwAGgAWAOgAAAFVAcQBGgDoAHAAxQHEAVUB6QBwAOgAnQHQAZ4BvQC+APQAzwGeAdAB8wD0AL4AuQGdAR4B3QA4AL0AngEeAZ0BvgC9ADgAuQEeAboB3QDeADgAAgG6AR4BHAA4AN4AugECAbsB3gDfABwAAQG7AQIBGwAcAN8AvAG7AQMB4AAdAN8AAQEDAbsBGwDfAB0AAwEEAbwBHQDgAB4AvQG8AQQB4QAeAOAABAHTAb0BHgDhAPcAVgG9AdMBcQD3AOEA+gA1AcoBFADuAE8AywHKATUB7wBPAO4AIgExAYgBPACmAEsAIQGIATEBOwBLAKYAzAExAUgB8ABjAEsAIgFIATEBPABLAGMAeAGxAZEBkwCxANUAswGRAbEB1wDVALEA+gAiATUBFABPADwAiAE1ASIBpgA8AE8AmwGgAXgBuwCTAMAAsQF4AaAB1QDAAJMAVQHPAcUBcADpAPMA0AHFAc8B9ADzAOkAxQHQAWUB6QCAAPQA0QFlAdAB9QD0AIAAnAFXAdEBvAD1AHIAZQHRAVcBgAByAPUAtQFXAY8B2QCuAHIAnAGPAVcBvAByAK4AawG4AWgBhgCDANwAWAFoAbgBcwDcAIMAyAGkAY8B7ACuAMYAtQGPAaQB2QDGAK4AyAFrAaQB7ADGAIYAaAGkAWsBgwCGAMYAaQGRASABhAA6ALEAswEgAZEB1wCxADoAYQEJAX8BfACcACMAdAF/AQkBjwAjAJwA/wD5AFMBGQBuAAcAhgFTAfkAowAHAG4ABQH/AMABHwDkABkAUwHAAf8AbgAZAOQADgA9AQ0ADgANAFcAOAENAD0BUgBXAA0APQGSATgBVwBSALIANwE4AZIBUQCyAFIAkgE+ATcBsgBRAFgANgE3AT4BUABYAFEAPgFEATYBWABQAF8AnwE2AUQBvwBfAFAA';
+  const TRI = (function () {
+    const bin = atob(TRI_B64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Uint16Array(bytes.buffer);
+  })();
+  const TRI_COUNT = TRI.length / 3;
+
+  const CDN_BASES = [
+    'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/',
+    'https://unpkg.com/@mediapipe/face_mesh@0.4.1633559619/',
+    'https://fastly.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/'
+  ];
+
+  const SERIF = '"Noto Serif CJK SC","Noto Serif SC","Songti SC","STSong","Source Han Serif SC","SimSun",serif';
+  const SANS = '"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+  const NUMF = 'Georgia,"Times New Roman","Noto Serif",serif';
+
+  const NOW_AGE = 28;
+  const AGE_MIN = 3;
+  const AGE_MAX = 80;
+
+  /* ------------------------------ small utils ------------------------------ */
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function sstep(a, b, x) {
+    const t = clamp((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+  function makeCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w));
+    c.height = Math.max(1, Math.round(h));
+    return c;
+  }
+  function roundRectPath(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+  function rand(seed) {
+    const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function stampNow() {
+    const d = new Date();
+    return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+  }
+  function dateNow() {
+    const d = new Date();
+    return `${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}`;
+  }
+
+  /* ------------------------------ age copy ------------------------------ */
+  const COPY_TIERS = [
+    [3, 3, '满地爬模式'],
+    [4, 5, '人类幼崽 · 刚解锁走路'],
+    [6, 8, '幼儿园扛把子'],
+    [9, 12, '作业还没写完'],
+    [13, 15, '中二之魂燃烧中'],
+    [16, 18, '青春叛逆期尾巴'],
+    [19, 22, '大学城熬夜冠军'],
+    [23, 26, '刚毕业 · 眼里有光'],
+    [27, 29, '现在的你，刚刚好'],
+    [30, 33, '三十而已 · 乘风破浪'],
+    [34, 38, '保温杯里泡枸杞'],
+    [39, 44, '心态十八 · 不服老'],
+    [45, 50, '养生局常驻嘉宾'],
+    [51, 55, '广场舞预备队员'],
+    [56, 60, '退休倒计时 · 心态十八'],
+    [61, 65, '银发旅游团团长'],
+    [66, 70, '太极晨练队种子选手'],
+    [71, 75, '公园棋王 · 宝刀未老'],
+    [76, 79, '岁月鎏金 · 老可爱'],
+    [80, 80, '广场最靓的仔']
+  ];
+  function copyForAge(age) {
+    for (let i = 0; i < COPY_TIERS.length; i++) {
+      const t = COPY_TIERS[i];
+      if (age >= t[0] && age <= t[1]) return t[2];
+    }
+    return age < 3 ? COPY_TIERS[0][2] : COPY_TIERS[COPY_TIERS.length - 1][2];
+  }
+  function valueToAge(v) {
+    v = clamp(v, -1, 1);
+    if (v <= 0) return Math.round(AGE_MIN + (v + 1) * (NOW_AGE - AGE_MIN));
+    return Math.round(NOW_AGE + v * (AGE_MAX - NOW_AGE));
+  }
+
+  /* ------------------------------ face mesh displacement ------------------------------ */
+  function displacePoints(pts, t) {
+    const n = pts.length;
+    const dst = new Array(n);
+    const top = pts[10], chin = pts[152], left = pts[234], right = pts[454];
+    const cx = (top.x + chin.x + left.x + right.x) * 0.25;
+    const cy = (top.y + chin.y + left.y + right.y) * 0.25;
+    let ayx = chin.x - top.x, ayy = chin.y - top.y;
+    const fh = Math.hypot(ayx, ayy) || 1; ayx /= fh; ayy /= fh;
+    let axx = right.x - left.x, axy = right.y - left.y;
+    const fw0 = Math.hypot(axx, axy) || 1; axx /= fw0; axy /= fw0;
+    const pr = axx * ayx + axy * ayy; axx -= ayx * pr; axy -= ayy * pr;
+    const al = Math.hypot(axx, axy) || 1; axx /= al; axy /= al;
+    const fw = Math.max(1, (right.x - left.x) * axx + (right.y - left.y) * axy);
+    const c = Math.max(0, -t), o = Math.max(0, t);
+
+    for (let i = 0; i < n; i++) {
+      const p = pts[i];
+      const lx = ((p.x - cx) * axx + (p.y - cy) * axy) / fw;
+      const ly = ((p.x - cx) * ayx + (p.y - cy) * ayy) / fh;
+      const sg = lx >= 0 ? 1 : -1;
+      const alx = Math.abs(lx);
+      let dlx = 0, dly = 0;
+
+      if (c > 0) {
+        /* --- child: chubby cheeks --- */
+        const cheek = Math.exp(-((alx - 0.28) * (alx - 0.28) / (2 * 0.16 * 0.16) + (ly - 0.11) * (ly - 0.11) / (2 * 0.17 * 0.17)));
+        dlx += c * 0.050 * cheek * sg;
+        dly -= c * 0.008 * cheek;
+        /* --- child: shorter, rounder lower face --- */
+        const jaw = sstep(0.10, 0.46, ly) * (1 - 0.30 * sstep(0.36, 0.55, alx));
+        dly -= c * 0.080 * jaw;
+        dlx += c * 0.020 * jaw * sg * sstep(0.02, 0.22, alx);
+        /* --- child: bigger forehead --- */
+        const fore = sstep(-0.12, -0.46, ly);
+        dly -= c * 0.020 * fore;
+        dlx += c * 0.014 * fore * sg;
+        /* --- child: smaller button nose --- */
+        const nose = Math.exp(-(lx * lx / (2 * 0.10 * 0.10) + (ly - 0.10) * (ly - 0.10) / (2 * 0.12 * 0.12)));
+        dlx += -c * 0.11 * nose * lx;
+        dly += -c * 0.11 * nose * (ly - 0.07);
+        /* --- child: smaller mouth --- */
+        const mw = Math.exp(-(lx * lx / (2 * 0.14 * 0.14) + (ly - 0.31) * (ly - 0.31) / (2 * 0.08 * 0.08)));
+        dlx += -c * 0.07 * mw * lx;
+        dly += -c * 0.07 * mw * (ly - 0.31);
+      }
+
+      if (o > 0) {
+        /* --- elder: hollow cheeks --- */
+        const hollow = Math.exp(-((alx - 0.30) * (alx - 0.30) / (2 * 0.13 * 0.13) + (ly - 0.15) * (ly - 0.15) / (2 * 0.14 * 0.14)));
+        dlx -= o * 0.040 * hollow * sg;
+        dly += o * 0.010 * hollow;
+        /* --- elder: longer lower face --- */
+        const drop = sstep(0.05, 0.50, ly);
+        dly += o * 0.072 * drop;
+        /* --- elder: jowls --- */
+        const jowl = Math.exp(-((alx - 0.26) * (alx - 0.26) / (2 * 0.10 * 0.10) + (ly - 0.40) * (ly - 0.40) / (2 * 0.07 * 0.07)));
+        dlx += o * 0.022 * jowl * sg;
+        dly += o * 0.014 * jowl;
+        /* --- elder: longer, broader nose --- */
+        const nose = Math.exp(-(lx * lx / (2 * 0.10 * 0.10) + (ly - 0.12) * (ly - 0.12) / (2 * 0.11 * 0.11)));
+        dlx += o * 0.060 * nose * lx;
+        dly += o * 0.10 * nose * (ly - 0.12) + o * 0.010 * nose;
+        /* --- elder: drooping mouth corners --- */
+        const mc = Math.exp(-((alx - 0.11) * (alx - 0.11) / (2 * 0.06 * 0.06) + (ly - 0.31) * (ly - 0.31) / (2 * 0.05 * 0.05)));
+        dly += o * 0.024 * mc;
+        /* --- elder: taller forehead / hairline --- */
+        dly -= o * 0.008 * sstep(-0.20, -0.50, ly);
+      }
+
+      dst[i] = {
+        x: p.x + axx * dlx * fw + ayx * dly * fh,
+        y: p.y + axy * dlx * fw + ayy * dly * fh
+      };
+    }
+
+    /* --- eyes: bigger and rounder for child, narrower and drooping for elder --- */
+    const eyeScale = function (idxs, centerIds, sx, sy, droop) {
+      let ex = 0, ey = 0;
+      for (let k = 0; k < centerIds.length; k++) { ex += pts[centerIds[k]].x; ey += pts[centerIds[k]].y; }
+      ex /= centerIds.length; ey /= centerIds.length;
+      for (let k = 0; k < idxs.length; k++) {
+        const id = idxs[k];
+        dst[id].x = ex + (dst[id].x - ex) * sx;
+        dst[id].y = ey + (dst[id].y - ey) * sy;
+      }
+      if (droop > 0) {
+        const outer = idxs[0];
+        dst[outer].y += droop * fh;
+        dst[outer].x += (outer === 33 ? -1 : 1) * droop * fw * 0.35;
+      }
+    };
+    if (c > 0) {
+      eyeScale(EYE_L, [33, 133, 159, 145], 1 + c * 0.150, 1 + c * 0.185, 0);
+      eyeScale(EYE_R, [263, 362, 386, 374], 1 + c * 0.150, 1 + c * 0.185, 0);
+    }
+    if (o > 0) {
+      eyeScale(EYE_L, [33, 133, 159, 145], 1 - o * 0.025, 1 - o * 0.120, o * 0.010);
+      eyeScale(EYE_R, [263, 362, 386, 374], 1 - o * 0.025, 1 - o * 0.120, o * 0.010);
+    }
+    return dst;
+  }
+
+  function computeGeo(pts) {
+    const top = pts[10], chin = pts[152], left = pts[234], right = pts[454];
+    const cx = (top.x + chin.x + left.x + right.x) * 0.25;
+    const cy = (top.y + chin.y + left.y + right.y) * 0.25;
+    let ayx = chin.x - top.x, ayy = chin.y - top.y;
+    const fh = Math.hypot(ayx, ayy) || 1; ayx /= fh; ayy /= fh;
+    let axx = right.x - left.x, axy = right.y - left.y;
+    const fw0 = Math.hypot(axx, axy) || 1; axx /= fw0; axy /= fw0;
+    const pr = axx * ayx + axy * ayy; axx -= ayx * pr; axy -= ayy * pr;
+    const al = Math.hypot(axx, axy) || 1; axx /= al; axy /= al;
+    const fw = Math.max(1, (right.x - left.x) * axx + (right.y - left.y) * axy);
+    const avg = function () {
+      let x = 0, y = 0;
+      for (let i = 0; i < arguments.length; i++) { x += pts[arguments[i]].x; y += pts[arguments[i]].y; }
+      return { x: x / arguments.length, y: y / arguments.length };
+    };
+    const L = function (lx, ly) {
+      return { x: cx + axx * lx * fw + ayx * ly * fh, y: cy + axy * lx * fw + ayy * ly * fh };
+    };
+    return {
+      pts: pts, cx: cx, cy: cy, axx: axx, axy: axy, ayx: ayx, ayy: ayy, fw: fw, fh: fh, L: L,
+      eyeL: { c: avg(33, 133, 159, 145), outer: pts[33], inner: pts[133], top: pts[159], bottom: pts[145] },
+      eyeR: { c: avg(263, 362, 386, 374), outer: pts[263], inner: pts[362], top: pts[386], bottom: pts[374] },
+      mouth: { c: avg(61, 291, 0, 17, 13, 14), l: pts[61], r: pts[291], top: pts[13], bottom: pts[14] }
+    };
+  }
+
+  /* ------------------------------ affine triangle warp ------------------------------ */
+  function drawWarpTriangle(ctx, img, s0x, s0y, s1x, s1y, s2x, s2y, d0x, d0y, d1x, d1y, d2x, d2y) {
+    /* expand destination triangle slightly to hide hairline seams */
+    const cx = (d0x + d1x + d2x) / 3, cy = (d0y + d1y + d2y) / 3;
+    const e = 0.65;
+    let dx = d0x - cx, dy = d0y - cy, l = Math.hypot(dx, dy) || 1;
+    const x0 = d0x + dx / l * e, y0 = d0y + dy / l * e;
+    dx = d1x - cx; dy = d1y - cy; l = Math.hypot(dx, dy) || 1;
+    const x1 = d1x + dx / l * e, y1 = d1y + dy / l * e;
+    dx = d2x - cx; dy = d2y - cy; l = Math.hypot(dx, dy) || 1;
+    const x2 = d2x + dx / l * e, y2 = d2y + dy / l * e;
+
+    const ux = s1x - s0x, uy = s1y - s0y, vx = s2x - s0x, vy = s2y - s0y;
+    const det = ux * vy - vx * uy;
+    if (Math.abs(det) < 1e-5) return;
+    const Ux = x1 - x0, Uy = y1 - y0, Vx = x2 - x0, Vy = y2 - y0;
+    const a = (Ux * vy - Vx * uy) / det;
+    const c = (Vx * ux - Ux * vx) / det;
+    const b = (Uy * vy - Vy * uy) / det;
+    const d = (Vy * ux - Uy * vx) / det;
+    const ee = x0 - a * s0x - c * s0y;
+    const ff = y0 - b * s0x - d * s0y;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.closePath();
+    ctx.clip();
+    ctx.setTransform(a, b, c, d, ee, ff);
+    ctx.drawImage(img, 0, 0);
+    ctx.restore();
+  }
+
+  /* ============================== WebGL affine triangle warper ============================== */
+  class GLWarper {
+    constructor(W, H) {
+      this.W = W; this.H = H; this.ok = false; this.gl = null;
+      this.canvas = makeCanvas(W, H);
+      try {
+        const gl = this.canvas.getContext('webgl', {
+          alpha: true, premultipliedAlpha: false, antialias: false,
+          preserveDrawingBuffer: true, powerPreference: 'high-performance'
+        });
+        if (!gl) return;
+        this.gl = gl;
+        const vs = 'attribute vec2 aPos; attribute vec2 aUV; varying vec2 vUV; uniform vec2 uRes;' +
+          'void main(){ vec2 p = aPos / uRes * 2.0 - 1.0; gl_Position = vec4(p.x, -p.y, 0.0, 1.0); vUV = aUV; }';
+        const fs = 'precision highp float; varying vec2 vUV; uniform sampler2D uTex;' +
+          'void main(){ gl_FragColor = texture2D(uTex, vUV); }';
+        const compile = function (type, src) {
+          const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh) || 'shader error');
+          return sh;
+        };
+        const prog = gl.createProgram();
+        gl.attachShader(prog, compile(gl.VERTEX_SHADER, vs));
+        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fs));
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('program link error');
+        gl.useProgram(prog);
+        this.prog = prog;
+        this.aPos = gl.getAttribLocation(prog, 'aPos');
+        this.aUV = gl.getAttribLocation(prog, 'aUV');
+        this.uRes = gl.getUniformLocation(prog, 'uRes');
+        this.uTex = gl.getUniformLocation(prog, 'uTex');
+        this.buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+        this.tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, this.tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+        this.cap = 6 + (OVAL.length * 2 + TRI_COUNT) * 3;
+        this.data = new Float32Array(this.cap * 4);
+        gl.enableVertexAttribArray(this.aPos);
+        gl.enableVertexAttribArray(this.aUV);
+        gl.vertexAttribPointer(this.aPos, 2, gl.FLOAT, false, 16, 0);
+        gl.vertexAttribPointer(this.aUV, 2, gl.FLOAT, false, 16, 8);
+        this.ok = true;
+      } catch (e) {
+        console.warn('[AgeMirror] WebGL warp unavailable, using 2D fallback:', e);
+        this.ok = false;
+      }
+    }
+    dispose() {
+      try { if (this.gl) { const ext = this.gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); } } catch (e) { /* ignore */ }
+      this.ok = false; this.gl = null; this.canvas.width = 0; this.canvas.height = 0;
+    }
+    /* src: source canvas; pts: source landmarks; dst: displaced landmarks; anchors: outer ring anchors */
+    draw(src, pts, dst, moved, anchors) {
+      if (!this.ok) return false;
+      const gl = this.gl, W = this.W, H = this.H, d = this.data, iw = 1 / W, ih = 1 / H;
+      let v = 0;
+      const put = function (x, y, u, vv) { d[v++] = x; d[v++] = y; d[v++] = u; d[v++] = vv; };
+      try {
+        gl.viewport(0, 0, W, H);
+        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.useProgram(this.prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+        gl.uniform1i(this.uTex, 0); gl.uniform2f(this.uRes, W, H);
+        /* untouched base quad (fills corners the ring does not reach) */
+        put(0, 0, 0, 0); put(W, 0, 1, 0); put(W, H, 1, 1);
+        put(0, 0, 0, 0); put(W, H, 1, 1); put(0, H, 0, 1);
+        /* outer ring triangles: anchors stay fixed, oval vertices move */
+        for (let i = 0; i < OVAL.length; i++) {
+          const j = (i + 1) % OVAL.length;
+          const a = OVAL[i], b = OVAL[j], oa = anchors[i], ob = anchors[j];
+          if (!moved[a] && !moved[b]) continue;
+          put(dst[a].x, dst[a].y, pts[a].x * iw, pts[a].y * ih);
+          put(dst[b].x, dst[b].y, pts[b].x * iw, pts[b].y * ih);
+          put(ob.x, ob.y, ob.x * iw, ob.y * ih);
+          put(dst[a].x, dst[a].y, pts[a].x * iw, pts[a].y * ih);
+          put(ob.x, ob.y, ob.x * iw, ob.y * ih);
+          put(oa.x, oa.y, oa.x * iw, oa.y * ih);
+        }
+        /* canonical 898-triangle face mesh */
+        for (let k = 0; k < TRI.length; k += 3) {
+          const a = TRI[k], b = TRI[k + 1], c = TRI[k + 2];
+          if (!moved[a] && !moved[b] && !moved[c]) continue;
+          put(dst[a].x, dst[a].y, pts[a].x * iw, pts[a].y * ih);
+          put(dst[b].x, dst[b].y, pts[b].x * iw, pts[b].y * ih);
+          put(dst[c].x, dst[c].y, pts[c].x * iw, pts[c].y * ih);
+        }
+        gl.bufferData(gl.ARRAY_BUFFER, d.subarray(0, v), gl.DYNAMIC_DRAW);
+        gl.drawArrays(gl.TRIANGLES, 0, v / 4);
+        return true;
+      } catch (e) {
+        console.warn('[AgeMirror] WebGL draw failed, using 2D fallback:', e);
+        this.ok = false;
+        return false;
+      }
+    }
+  }
+
+  /* ============================== SceneRenderer ============================== */
+  class SceneRenderer {
+    constructor(W, H) {
+      this.W = W; this.H = H;
+      this.src = makeCanvas(W, H); this.sctx = this.src.getContext('2d');
+      this.tmp = makeCanvas(W, H); this.tctx = this.tmp.getContext('2d');
+      this.mask = makeCanvas(W, H); this.mctx = this.mask.getContext('2d');
+      this.layer = makeCanvas(W, H); this.lctx = this.layer.getContext('2d');
+      this.layer2 = makeCanvas(W, H); this.l2ctx = this.layer2.getContext('2d');
+      const lw = Math.ceil(W / 4), lh = Math.ceil(H / 4);
+      this.loMask = makeCanvas(lw, lh); this.loMaskCtx = this.loMask.getContext('2d', { willReadFrequently: true });
+      this.loTarget = makeCanvas(lw, lh); this.loTargetCtx = this.loTarget.getContext('2d', { willReadFrequently: true });
+      this.loAlpha = makeCanvas(lw, lh); this.loAlphaCtx = this.loAlpha.getContext('2d');
+      this.glw = new GLWarper(W, H);
+      this.grainCanvas = this._makeGrain();
+    }
+    dispose() {
+      if (this.glw) this.glw.dispose();
+      [this.src, this.tmp, this.mask, this.layer, this.layer2, this.loMask, this.loTarget, this.loAlpha].forEach(function (c) { c.width = 0; c.height = 0; });
+    }
+    _makeGrain() {
+      const g = makeCanvas(180, 180), x = g.getContext('2d');
+      const id = x.createImageData(180, 180), d = id.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = 128 + (Math.random() - 0.5) * 150;
+        d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+      }
+      x.putImageData(id, 0, 0);
+      return g;
+    }
+
+    /* ----- main entry ----- */
+    render(raw, rawW, rawH, lm, value, opt) {
+      const W = this.W, H = this.H, target = opt.target;
+      if (target.width !== W) target.width = W;
+      if (target.height !== H) target.height = H;
+      const ctx = target.getContext('2d');
+      const mirror = !!opt.mirror;
+      const tx = opt.tx == null ? 0.5 : opt.tx, ty = opt.ty == null ? 0.5 : opt.ty;
+      const fx = opt.fx == null ? 0.5 : opt.fx, fy = opt.fy == null ? 0.5 : opt.fy;
+      const zoom = opt.zoom || 1;
+      const time = opt.time || 0;
+
+      /* --- cover-fit transform, optionally focused on a point (used by photo strip) --- */
+      let dw, dh, ox, oy;
+      if (!rawW || !rawH) {
+        dw = W; dh = H; ox = 0; oy = 0;
+      } else {
+        const sc = Math.max(W / rawW, H / rawH) * zoom;
+        dw = rawW * sc; dh = rawH * sc;
+        ox = W * tx - fx * dw; oy = H * ty - fy * dh;
+        ox = dw > W ? clamp(ox, W - dw, 0) : (W - dw) / 2;
+        oy = dh > H ? clamp(oy, H - dh, 0) : (H - dh) / 2;
+      }
+
+      /* --- 1. paint source --- */
+      const s = this.sctx;
+      s.save();
+      s.setTransform(1, 0, 0, 1, 0, 0); s.globalAlpha = 1; s.globalCompositeOperation = 'source-over'; s.filter = 'none';
+      s.fillStyle = '#08040f'; s.fillRect(0, 0, W, H);
+      if (raw && rawW && rawH) {
+        if (mirror) { s.translate(2 * ox + dw, 0); s.scale(-1, 1); }
+        s.imageSmoothingEnabled = true; s.imageSmoothingQuality = 'high';
+        try { s.drawImage(raw, ox, oy, dw, dh); } catch (e) { /* video not ready */ }
+      }
+      s.restore();
+
+      const paintBase = () => {
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
+        ctx.drawImage(this.src, 0, 0); ctx.restore();
+      };
+
+      if (!lm || lm.length < 468) { paintBase(); return { hasFace: false }; }
+
+      /* --- 2. map landmarks to canvas pixels --- */
+      const pts = new Array(468);
+      for (let i = 0; i < 468; i++) {
+        let nx = lm[i].x, ny = lm[i].y;
+        if (mirror) nx = 1 - nx;
+        pts[i] = { x: ox + nx * dw, y: oy + ny * dh };
+      }
+      const v = clamp(value, -1, 1);
+      if (Math.abs(v) < 0.004) { paintBase(); return { hasFace: true, pts: pts }; }
+
+      /* --- 3. displace + warp --- */
+      const dst = displacePoints(pts, v);
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
+      if (!this._warp(ctx, pts, dst)) ctx.drawImage(this.src, 0, 0);
+      ctx.restore();
+
+      /* --- 4. landmark-anchored effects on the warped image --- */
+      const geo = computeGeo(dst);
+      if (v < 0) this._applyChild(ctx, target, geo, -v, time);
+      else this._applyOld(ctx, target, geo, v, time);
+
+      return { hasFace: true, pts: dst };
+    }
+
+    _warp(ctx, pts, dst) {
+      const W = this.W, H = this.H;
+      const c0x = (pts[10].x + pts[152].x + pts[234].x + pts[454].x) * 0.25;
+      const c0y = (pts[10].y + pts[152].y + pts[234].y + pts[454].y) * 0.25;
+      const moved = new Uint8Array(468);
+      for (let i = 0; i < 468; i++) {
+        const dx = dst[i].x - pts[i].x, dy = dst[i].y - pts[i].y;
+        if (dx * dx + dy * dy > 0.0064) moved[i] = 1; /* > 0.08px */
+      }
+
+      /* outer anchors on a rectangle expanded beyond the canvas, connected to the face oval.
+         The off-screen margin keeps the ring from folding when a close-up face expands near the frame edge. */
+      const topP = pts[10], chinP = pts[152], leftP = pts[234], rightP = pts[454];
+      const faceDim = Math.max(Math.hypot(chinP.x - topP.x, chinP.y - topP.y), Math.hypot(rightP.x - leftP.x, rightP.y - leftP.y));
+      const M = Math.max(48, faceDim * 0.45);
+      const x0 = -M, x1 = W + M, y0 = -M, y1 = H + M;
+      const anchors = new Array(OVAL.length);
+      for (let i = 0; i < OVAL.length; i++) {
+        const p = pts[OVAL[i]];
+        const dx = p.x - c0x, dy = p.y - c0y;
+        const tx = dx > 0 ? (x1 - c0x) / dx : dx < 0 ? (x0 - c0x) / dx : Infinity;
+        const ty = dy > 0 ? (y1 - c0y) / dy : dy < 0 ? (y0 - c0y) / dy : Infinity;
+        let tt = Math.min(tx, ty);
+        if (!isFinite(tt) || tt <= 0) tt = 1;
+        anchors[i] = { x: clamp(c0x + dx * tt, x0, x1), y: clamp(c0y + dy * tt, y0, y1) };
+      }
+
+      /* fast path: WebGL triangle mesh (same affine mapping, hardware rasterised) */
+      if (this.glw && this.glw.ok) {
+        if (this.glw.draw(this.src, pts, dst, moved, anchors)) {
+          ctx.drawImage(this.glw.canvas, 0, 0);
+          return true;
+        }
+      }
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      for (let i = 0; i < OVAL.length; i++) {
+        const j = (i + 1) % OVAL.length;
+        const a = OVAL[i], b = OVAL[j], oa = anchors[i], ob = anchors[j];
+        if (!moved[a] && !moved[b]) continue;
+        drawWarpTriangle(ctx, this.src, pts[a].x, pts[a].y, pts[b].x, pts[b].y, ob.x, ob.y,
+          dst[a].x, dst[a].y, dst[b].x, dst[b].y, ob.x, ob.y);
+        drawWarpTriangle(ctx, this.src, pts[a].x, pts[a].y, ob.x, ob.y, oa.x, oa.y,
+          dst[a].x, dst[a].y, ob.x, ob.y, oa.x, oa.y);
+      }
+      /* canonical 898-triangle face mesh */
+      for (let k = 0; k < TRI.length; k += 3) {
+        const a = TRI[k], b = TRI[k + 1], c = TRI[k + 2];
+        if (!moved[a] && !moved[b] && !moved[c]) continue;
+        drawWarpTriangle(ctx, this.src,
+          pts[a].x, pts[a].y, pts[b].x, pts[b].y, pts[c].x, pts[c].y,
+          dst[a].x, dst[a].y, dst[b].x, dst[b].y, dst[c].x, dst[c].y);
+      }
+      return true;
+    }
+
+    /* ------------------------------ masks ------------------------------ */
+    _clearLayer(ctx) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
+      ctx.clearRect(0, 0, this.W, this.H);
+      ctx.restore();
+    }
+
+    _buildSkinMask(geo) {
+      const W = this.W, H = this.H, pts = geo.pts;
+      const lw = this.loMask.width, lh = this.loMask.height;
+      const mc = this.loMaskCtx;
+      mc.save();
+      mc.setTransform(1, 0, 0, 1, 0, 0); mc.globalAlpha = 1; mc.globalCompositeOperation = 'source-over'; mc.filter = 'none';
+      mc.clearRect(0, 0, lw, lh);
+      mc.scale(lw / W, lh / H);
+      mc.fillStyle = '#fff';
+      mc.beginPath();
+      for (let i = 0; i < OVAL.length; i++) {
+        const p = pts[OVAL[i]];
+        /* stretch the upper half of the mask upwards: the mesh's forehead apex (10)
+           often sits below the real hairline, leaving a raw-skin band on the forehead */
+        const px = p.x, py = p.y;
+        const lx = ((px - geo.cx) * geo.axx + (py - geo.cy) * geo.axy) / geo.fw;
+        const ly = ((px - geo.cx) * geo.ayx + (py - geo.cy) * geo.ayy) / geo.fh;
+        let qx = px, qy = py;
+        if (ly < 0.06) {
+          const k = sstep(0.06, -0.30, ly) * 0.30;
+          qx = px + geo.ayx * (ly * k) * geo.fh;
+          qy = py + geo.ayy * (ly * k) * geo.fh;
+        }
+        if (i === 0) mc.moveTo(qx, qy); else mc.lineTo(qx, qy);
+      }
+      mc.closePath(); mc.fill();
+      /* cut out eyes, brows, lips so smoothing / dulling keeps them crisp */
+      mc.globalCompositeOperation = 'destination-out'; mc.fillStyle = '#000';
+      const cutEllipse = function (cx, cy, rx, ry, rot) {
+        mc.save(); mc.translate(cx, cy); mc.rotate(rot);
+        mc.beginPath(); mc.ellipse(0, 0, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, Math.PI * 2); mc.fill();
+        mc.restore();
+      };
+      const eyeCut = function (eye) {
+        const dx = eye.outer.x - eye.inner.x, dy = eye.outer.y - eye.inner.y;
+        const len = Math.hypot(dx, dy) || geo.fw * 0.2, rot = Math.atan2(dy, dx);
+        cutEllipse(eye.c.x, eye.c.y, len * 0.64, len * 0.46, rot);
+      };
+      eyeCut(geo.eyeL); eyeCut(geo.eyeR);
+      const rotL = Math.atan2(geo.eyeL.outer.y - geo.eyeL.inner.y, geo.eyeL.outer.x - geo.eyeL.inner.x);
+      const rotR = Math.atan2(geo.eyeR.outer.y - geo.eyeR.inner.y, geo.eyeR.outer.x - geo.eyeR.inner.x);
+      const bl = geo.L(-0.175, -0.195), br = geo.L(0.175, -0.195);
+      cutEllipse(bl.x, bl.y, geo.fw * 0.120, geo.fw * 0.034, rotL);
+      cutEllipse(br.x, br.y, geo.fw * 0.120, geo.fw * 0.034, rotR);
+      const mdx = geo.mouth.l.x - geo.mouth.r.x, mdy = geo.mouth.l.y - geo.mouth.r.y;
+      const mlen = Math.hypot(mdx, mdy) || geo.fw * 0.3;
+      cutEllipse(geo.mouth.c.x, geo.mouth.c.y, mlen * 0.60, mlen * 0.34, Math.atan2(mdy, mdx));
+      mc.restore();
+
+      /* upscale the low-res mask; bilinear filtering gives soft edges for free */
+      const m = this.mctx;
+      m.save(); m.setTransform(1, 0, 0, 1, 0, 0); m.globalAlpha = 1; m.globalCompositeOperation = 'source-over'; m.filter = 'none';
+      m.clearRect(0, 0, W, H);
+      m.imageSmoothingEnabled = true; m.imageSmoothingQuality = 'high';
+      m.drawImage(this.loMask, 0, 0, lw, lh, 0, 0, W, H);
+      m.restore();
+    }
+
+    _buildLipMask(geo) {
+      const W = this.W, H = this.H, pts = geo.pts;
+      const lw = this.loMask.width, lh = this.loMask.height;
+      const mc = this.loMaskCtx;
+      mc.save(); mc.setTransform(1, 0, 0, 1, 0, 0); mc.globalAlpha = 1; mc.globalCompositeOperation = 'source-over'; mc.filter = 'none';
+      mc.clearRect(0, 0, lw, lh);
+      mc.scale(lw / W, lh / H);
+      mc.fillStyle = '#fff';
+      mc.beginPath();
+      for (let i = 0; i < LIPS_OUTER.length; i++) {
+        const p = pts[LIPS_OUTER[i]];
+        if (i === 0) mc.moveTo(p.x, p.y); else mc.lineTo(p.x, p.y);
+      }
+      mc.closePath(); mc.fill();
+      mc.restore();
+      const m = this.mctx;
+      m.save(); m.setTransform(1, 0, 0, 1, 0, 0); m.globalAlpha = 1; m.globalCompositeOperation = 'source-over'; m.filter = 'none';
+      m.clearRect(0, 0, W, H);
+      m.imageSmoothingEnabled = true; m.imageSmoothingQuality = 'high';
+      m.drawImage(this.loMask, 0, 0, lw, lh, 0, 0, W, H);
+      m.restore();
+    }
+
+    _buildHairMask(geo, target) {
+      const W = this.W, H = this.H, pts = geo.pts, fw = geo.fw, fh = geo.fh;
+      const lw = this.loMask.width, lh = this.loMask.height;
+      const sx = lw / W, sy = lh / H;
+      const mc = this.loMaskCtx;
+      mc.setTransform(1, 0, 0, 1, 0, 0); mc.globalAlpha = 1; mc.globalCompositeOperation = 'source-over'; mc.filter = 'none';
+      mc.clearRect(0, 0, lw, lh);
+      mc.save(); mc.scale(sx, sy);
+      /* big dome around the upper head, then subtract the face oval -> candidate hair region */
+      mc.fillStyle = '#fff';
+      mc.beginPath();
+      const N = 44;
+      for (let k = 0; k <= N; k++) {
+        const th = Math.PI + (k / N) * Math.PI;
+        const p = geo.L(1.14 * Math.cos(th), -0.10 + 0.96 * Math.sin(th));
+        if (k === 0) mc.moveTo(p.x, p.y); else mc.lineTo(p.x, p.y);
+      }
+      mc.closePath(); mc.fill();
+      mc.globalCompositeOperation = 'destination-out'; mc.fillStyle = '#000';
+      mc.beginPath();
+      for (let i = 0; i < OVAL.length; i++) {
+        const p = pts[OVAL[i]];
+        const ex = geo.cx + (p.x - geo.cx) * 1.015, ey = geo.cy + (p.y - geo.cy) * 1.015;
+        if (i === 0) mc.moveTo(ex, ey); else mc.lineTo(ex, ey);
+      }
+      mc.closePath(); mc.fill();
+      mc.restore();
+
+      const md = mc.getImageData(0, 0, lw, lh).data;
+      const tc = this.loTargetCtx;
+      tc.setTransform(1, 0, 0, 1, 0, 0); tc.globalAlpha = 1; tc.globalCompositeOperation = 'source-over'; tc.filter = 'none';
+      tc.clearRect(0, 0, lw, lh); tc.imageSmoothingEnabled = true; tc.imageSmoothingQuality = 'high';
+      tc.drawImage(target, 0, 0, lw, lh);
+      const td = tc.getImageData(0, 0, lw, lh).data;
+
+      /* whiten only dark (hair-like) pixels near the head: luminance-aware, fades with distance */
+      const ac = this.loAlphaCtx;
+      const aid = ac.createImageData(lw, lh), ad = aid.data;
+      const invW = W / lw, invH = H / lh;
+      for (let y = 0; y < lh; y++) {
+        const py = (y + 0.5) * invH;
+        for (let x = 0; x < lw; x++) {
+          const i = (y * lw + x) * 4;
+          const m = md[i + 3];
+          if (m < 6) continue;
+          const rr = td[i], gg = td[i + 1], bb = td[i + 2];
+          const lum = (0.299 * rr + 0.587 * gg + 0.114 * bb) / 255;
+          const chroma = (rr - bb) / 255;
+          /* reject warm, medium-bright pixels: those are forehead skin, not hair */
+          const skin = sstep(0.075, 0.19, chroma) * sstep(0.24, 0.40, lum);
+          const px = (x + 0.5) * invW, ddx = px - geo.cx, ddy = py - geo.cy;
+          const lx = (ddx * geo.axx + ddy * geo.axy) / fw, ly = (ddx * geo.ayx + ddy * geo.ayy) / fh;
+          const rad = Math.sqrt(lx * lx + ly * ly);
+          const fall = sstep(0.50, 0.72, rad) * (1 - sstep(0.70, 1.14, rad)) * sstep(0.06, -0.22, ly);
+          if (fall <= 0.001) continue;
+          const dark = clamp((0.82 - lum) / 0.52, 0, 1);
+          const a = (m / 255) * fall * Math.pow(dark, 0.72) * (1 - 0.97 * skin);
+          if (a <= 0.004) continue;
+          ad[i] = 255; ad[i + 1] = 255; ad[i + 2] = 255; ad[i + 3] = Math.round(clamp(a, 0, 1) * 255);
+        }
+      }
+      ac.putImageData(aid, 0, 0);
+
+      const m = this.mctx;
+      m.save(); m.setTransform(1, 0, 0, 1, 0, 0); m.globalAlpha = 1; m.globalCompositeOperation = 'source-over'; m.filter = 'none';
+      m.clearRect(0, 0, W, H);
+      m.imageSmoothingEnabled = true; m.imageSmoothingQuality = 'high';
+      m.filter = 'blur(' + Math.max(1.4, fw * 0.011).toFixed(1) + 'px)';
+      m.drawImage(this.loAlpha, 0, 0, lw, lh, 0, 0, W, H);
+      m.restore();
+    }
+
+    /* masked copy of the current canvas with an optional CSS filter */
+    _maskedFiltered(ctx, target, filter, maskCanvas, alpha, comp) {
+      const t = this.tctx, tmp = this.tmp, W = this.W, H = this.H;
+      t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.globalAlpha = 1; t.globalCompositeOperation = 'source-over'; t.filter = 'none';
+      t.clearRect(0, 0, W, H);
+      if (filter) t.filter = filter;
+      t.drawImage(target, 0, 0);
+      t.restore();
+      t.save(); t.globalCompositeOperation = 'destination-in'; t.drawImage(maskCanvas, 0, 0); t.restore();
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = comp || 'source-over'; ctx.filter = 'none';
+      ctx.drawImage(tmp, 0, 0);
+      ctx.restore();
+    }
+
+    /* masked blurred copy of the current canvas (skin smoothing / bloom) */
+    _maskedBlur(ctx, target, blurPx, maskCanvas, alpha, comp) {
+      const t = this.tctx, tmp = this.tmp, W = this.W, H = this.H;
+      t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.globalAlpha = 1; t.globalCompositeOperation = 'source-over'; t.filter = 'none';
+      t.clearRect(0, 0, W, H);
+      t.filter = 'blur(' + blurPx.toFixed(1) + 'px)';
+      t.drawImage(target, 0, 0);
+      t.restore();
+      if (maskCanvas) {
+        t.save(); t.globalCompositeOperation = 'destination-in'; t.drawImage(maskCanvas, 0, 0); t.restore();
+      }
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = comp || 'source-over'; ctx.filter = 'none';
+      ctx.drawImage(tmp, 0, 0);
+      ctx.restore();
+    }
+
+    _maskedSolid(ctx, color, maskCanvas, alpha, comp) {
+      const l = this.l2ctx, W = this.W, H = this.H;
+      l.save(); l.setTransform(1, 0, 0, 1, 0, 0); l.globalAlpha = 1; l.globalCompositeOperation = 'source-over'; l.filter = 'none';
+      l.clearRect(0, 0, W, H);
+      l.fillStyle = color; l.fillRect(0, 0, W, H);
+      l.globalCompositeOperation = 'destination-in'; l.drawImage(maskCanvas, 0, 0);
+      l.restore();
+      const want = comp || 'source-over';
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = want; ctx.filter = 'none';
+      if (ctx.globalCompositeOperation === want) ctx.drawImage(this.layer2, 0, 0);
+      ctx.restore();
+    }
+
+    /* ------------------------------ child magic ------------------------------ */
+    _applyChild(ctx, target, geo, c, time) {
+      const W = this.W, H = this.H, fw = geo.fw;
+      this._buildSkinMask(geo);
+
+      /* 1. creamy skin smoothing, eyes/brows/lips stay sharp */
+      const blurPx = Math.max(1.6, fw * 0.0115);
+      this._maskedBlur(ctx, target, blurPx, this.mask, 0.55 * c, 'source-over');
+
+      /* 2. skin brightening */
+      this._maskedSolid(ctx, '#fff0e2', this.mask, 0.10 * c, 'screen');
+
+      /* 3. warm milky grade */
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.23 * c; ctx.fillStyle = '#ffd9cb'; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.07 * c; ctx.fillStyle = '#fff0e4'; ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+
+      /* 4. rosy blush */
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      for (let side = -1; side <= 1; side += 2) {
+        const p = geo.L(side * 0.275, 0.115), R = fw * 0.155;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(geo.ayy, geo.ayx)); ctx.scale(1.12, 0.72);
+        let g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+        g.addColorStop(0, 'rgba(255,110,145,' + (0.42 * c).toFixed(3) + ')');
+        g.addColorStop(0.55, 'rgba(255,135,160,' + (0.20 * c).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(255,150,175,0)');
+        ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.55;
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      /* 5. soft lip tint */
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.42 * c; ctx.fillStyle = '#ff7f9c';
+      ctx.beginPath();
+      for (let i = 0; i < LIPS_OUTER.length; i++) {
+        const p = geo.pts[LIPS_OUTER[i]];
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      /* 6. dreamy Orton bloom */
+      this._maskedBlur(ctx, target, Math.max(5, fw * 0.034), null, 0.15 * c, 'screen');
+
+      /* 7. pastel bokeh in the corners */
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'screen';
+      const bokeh = [
+        [0.08, 0.16, 0.10, '255,168,214'], [0.93, 0.20, 0.085, '160,234,255'],
+        [0.10, 0.86, 0.09, '255,226,160'], [0.90, 0.82, 0.11, '198,180,255'], [0.50, 0.04, 0.06, '255,210,230']
+      ];
+      for (let i = 0; i < bokeh.length; i++) {
+        const b = bokeh[i], bx = b[0] * W, by = b[1] * H, R = b[2] * Math.min(W, H) * 1.45;
+        const g = ctx.createRadialGradient(bx, by, R * 0.15, bx, by, R);
+        g.addColorStop(0, 'rgba(' + b[3] + ',' + (0.13 * c).toFixed(3) + ')');
+        g.addColorStop(0.62, 'rgba(' + b[3] + ',' + (0.07 * c).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(' + b[3] + ',0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(bx, by, R, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      /* 8. sparkles around the little one */
+      const sp = [
+        [-0.64, -0.40, 0.9, 0.030, '#fff2c8'], [0.66, -0.34, 1.1, 0.036, '#ffd6ec'], [0.74, 0.06, 0.8, 0.026, '#c9f4ff'],
+        [-0.73, 0.10, 1.2, 0.032, '#fff2c8'], [-0.57, 0.44, 0.7, 0.024, '#ffd6ec'], [0.59, 0.46, 1.0, 0.029, '#fff2c8'],
+        [-0.34, -0.64, 0.6, 0.023, '#c9f4ff'], [0.36, -0.62, 0.9, 0.028, '#ffd6ec'], [0.08, -0.72, 0.7, 0.022, '#fff2c8'],
+        [-0.10, 0.66, 0.8, 0.023, '#ffd6ec'], [0.45, 0.63, 0.6, 0.019, '#c9f4ff'], [-0.47, 0.61, 0.9, 0.022, '#fff2c8']
+      ];
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'screen';
+      for (let i = 0; i < sp.length; i++) {
+        const s = sp[i];
+        const p = geo.L(s[0], s[1]);
+        if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) continue;
+        const tw = 0.62 + 0.38 * Math.sin(time * 2.1 + i * 1.7);
+        const R = fw * s[3] * (0.75 + 0.45 * tw);
+        this._star(ctx, p.x, p.y, R, s[4], (0.35 + 0.65 * tw) * c, i * 0.9);
+        if (i % 3 === 0) {
+          ctx.globalAlpha = 0.55 * tw * c; ctx.fillStyle = '#fff8e6';
+          ctx.beginPath(); ctx.arc(p.x + R * 1.8, p.y + R * 0.8, Math.max(1, R * 0.12), 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    _star(ctx, x, y, r, color, alpha, rot) {
+      ctx.save();
+      ctx.translate(x, y); ctx.rotate(rot || 0);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.shadowColor = color; ctx.shadowBlur = Math.max(4, r * 1.9);
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const ang = k * Math.PI / 4 - Math.PI / 2;
+        const rad = (k % 2 === 0) ? r : r * 0.22;
+        const px = Math.cos(ang) * rad, py = Math.sin(ang) * rad;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    /* ------------------------------ elder magic ------------------------------ */
+    _applyOld(ctx, target, geo, o, time) {
+      const W = this.W, H = this.H, fw = geo.fw;
+      this._buildSkinMask(geo);
+
+      /* 1. dull, tired skin */
+      this._maskedFiltered(ctx, target, 'grayscale(0.66) brightness(0.85)', this.mask, 0.72 * o, 'source-over');
+      this._maskedSolid(ctx, '#b17c48', this.mask, 0.34 * o, 'soft-light');
+
+      /* 2. eye bags, sunken cheeks, temples */
+      this._drawShadows(ctx, geo, o);
+
+      /* 3. age spots */
+      this._drawAgeSpots(ctx, geo, o);
+
+      /* 4. wrinkles */
+      this._drawWrinkles(ctx, geo, o);
+
+      /* 5. muted lips, then silver hair */
+      this._buildLipMask(geo);
+      this._maskedFiltered(ctx, target, 'saturate(0.55) brightness(0.92)', this.mask, 0.62 * o, 'source-over');
+      this._buildHairMask(geo, target);
+      this._maskedFiltered(ctx, target, 'grayscale(1) brightness(2.65) contrast(0.68)', this.mask, 0.93 * o, 'source-over');
+      this._maskedSolid(ctx, '#ddd5c6', this.mask, 0.16 * o, 'screen');
+
+      /* 6. old-photo sepia grade */
+      this._applyOldGrade(ctx, geo, o);
+    }
+
+    _drawShadows(ctx, geo, o) {
+      const fw = geo.fw, fh = geo.fh;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'multiply';
+      const eyes = [geo.eyeL, geo.eyeR];
+      for (let i = 0; i < 2; i++) {
+        const eye = eyes[i];
+        const dx = eye.outer.x - eye.inner.x, dy = eye.outer.y - eye.inner.y;
+        const len = Math.hypot(dx, dy) || fw * 0.2, rot = Math.atan2(dy, dx);
+        const R = len * 0.72;
+        ctx.save();
+        ctx.translate(eye.c.x + geo.ayx * 0.045 * fh, eye.c.y + geo.ayy * 0.045 * fh);
+        ctx.rotate(rot); ctx.scale(1, 0.40);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+        g.addColorStop(0, 'rgba(96,58,72,' + (0.44 * o).toFixed(3) + ')');
+        g.addColorStop(0.55, 'rgba(118,74,80,' + (0.24 * o).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(120,80,85,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      /* hollow cheeks + temples */
+      const rot = Math.atan2(geo.axy, geo.axx);
+      for (let side = -1; side <= 1; side += 2) {
+        let p = geo.L(side * 0.305, 0.185), R = fw * 0.155;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(rot); ctx.scale(0.85, 0.56);
+        let g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+        g.addColorStop(0, 'rgba(112,70,54,' + (0.36 * o).toFixed(3) + ')');
+        g.addColorStop(0.6, 'rgba(125,84,62,' + (0.17 * o).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(130,90,70,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        p = geo.L(side * 0.405, -0.13); R = fw * 0.105;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(rot); ctx.scale(0.7, 1.0);
+        g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+        g.addColorStop(0, 'rgba(98,68,62,' + (0.24 * o).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(110,80,70,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    _drawAgeSpots(ctx, geo, o) {
+      const spots = [
+        [-0.285, -0.205, 0.019, 0.78, 0.4], [0.325, -0.245, 0.014, 0.62, -0.6], [-0.365, 0.015, 0.022, 0.74, 0.9],
+        [0.385, 0.075, 0.018, 0.66, -0.3], [-0.175, 0.215, 0.012, 0.52, 0.2], [0.245, -0.045, 0.010, 0.46, 1.1],
+        [-0.075, -0.335, 0.013, 0.55, -0.8], [0.125, 0.385, 0.012, 0.48, 0.5], [0.445, -0.115, 0.016, 0.52, 1.3],
+        [-0.44, 0.155, 0.013, 0.46, -1.0], [0.19, 0.23, 0.010, 0.40, 0.0], [-0.24, 0.10, 0.009, 0.36, 0.7]
+      ];
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'multiply';
+      for (let i = 0; i < spots.length; i++) {
+        const sp = spots[i], p = geo.L(sp[0], sp[1]), R = sp[2] * geo.fw * 1.08;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(sp[4]); ctx.scale(1, 0.82);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+        g.addColorStop(0, 'rgba(80,46,26,' + (0.56 * sp[3] * o).toFixed(3) + ')');
+        g.addColorStop(0.55, 'rgba(112,70,40,' + (0.30 * sp[3] * o).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(120,80,45,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    _drawWrinkles(ctx, geo, o) {
+      const l = this.lctx, fw = geo.fw, fh = geo.fh;
+      const k = clamp(fw / 300, 0.62, 1.5);
+      const off = function (p, lx, ly) {
+        return { x: p.x + geo.axx * lx * fw + geo.ayx * ly * fh, y: p.y + geo.axy * lx * fw + geo.ayy * ly * fh };
+      };
+      l.save(); l.setTransform(1, 0, 0, 1, 0, 0); l.globalAlpha = 1; l.globalCompositeOperation = 'source-over'; l.filter = 'none';
+      l.clearRect(0, 0, this.W, this.H);
+      const strokes = [];
+      const vis = function (th) { return o <= th ? 0 : Math.pow((o - th) / (1 - th), 0.9); };
+      const add = function (path, th, w, a) { const v = vis(th); if (v > 0.015) strokes.push({ path: path, w: w * k, a: a * v }); };
+
+      /* forehead: three long, gently wavy creases that fade in one by one */
+      const fy = [-0.282, -0.346, -0.404];
+      const fhw = [0.185, 0.155, 0.100];
+      const fth = [0.12, 0.36, 0.60];
+      const fa = [0.64, 0.58, 0.50];
+      const famp = [0.0040, 0.0048, 0.0032];
+      const fph = [0.4, 2.1, 1.2];
+      for (let j = 0; j < 3; j++) {
+        const p = new Path2D(), N = 24;
+        for (let i = 0; i <= N; i++) {
+          const u = i / N * 2 - 1;
+          const q = geo.L(u * fhw[j], fy[j] - 0.011 * (1 - u * u) + famp[j] * Math.sin(u * 5.2 + fph[j]) * (1 - u * u * 0.6));
+          if (i === 0) p.moveTo(q.x, q.y); else p.lineTo(q.x, q.y);
+        }
+        add(p, fth[j], 2.0, fa[j]);
+      }
+      /* glabella */
+      for (let s = -1; s <= 1; s += 2) {
+        const p = new Path2D(), a = geo.L(s * 0.019, -0.212), b = geo.L(s * 0.029, -0.188), c = geo.L(s * 0.021, -0.160);
+        p.moveTo(a.x, a.y); p.quadraticCurveTo(b.x, b.y, c.x, c.y);
+        add(p, 0.30, 1.5, 0.32);
+      }
+      /* crow's feet */
+      const crowSpecs = [[0.92, -0.44, 0.048, 0.18], [0.99, -0.03, 0.058, 0.38], [0.88, 0.38, 0.050, 0.58]];
+      const crow = function (eye, sign) {
+        const corner = eye.outer;
+        for (let j = 0; j < crowSpecs.length; j++) {
+          const cs = crowSpecs[j];
+          let dx = geo.axx * (sign * cs[0]) + geo.ayx * cs[1], dy = geo.axy * (sign * cs[0]) + geo.ayy * cs[1];
+          const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+          const sx = corner.x + dx * 0.022 * fw, sy = corner.y + dy * 0.022 * fw;
+          const ex = corner.x + dx * cs[2] * fw, ey = corner.y + dy * cs[2] * fw;
+          const bend = 0.004 * fw * sign;
+          const mx = (sx + ex) / 2 - dy * bend, my = (sy + ey) / 2 + dx * bend;
+          const p = new Path2D(); p.moveTo(sx, sy); p.quadraticCurveTo(mx, my, ex, ey);
+          add(p, cs[3], 1.65, 0.56);
+        }
+      };
+      crow(geo.eyeL, -1); crow(geo.eyeR, 1);
+
+      /* under-eye: one soft tear-trough crease */
+      const bag = function (eye) {
+        const a0 = { x: lerp(eye.inner.x, eye.outer.x, 0.16), y: lerp(eye.inner.y, eye.outer.y, 0.16) };
+        const b0 = { x: lerp(eye.inner.x, eye.outer.x, 0.86), y: lerp(eye.inner.y, eye.outer.y, 0.86) };
+        const drop = 0.038 * fh;
+        const s = { x: a0.x + geo.ayx * drop, y: a0.y + geo.ayy * drop };
+        const e = { x: b0.x + geo.ayx * (drop + 0.004 * fh), y: b0.y + geo.ayy * (drop + 0.004 * fh) };
+        const m = { x: (s.x + e.x) / 2 + geo.ayx * 0.040 * fh, y: (s.y + e.y) / 2 + geo.ayy * 0.040 * fh };
+        const p = new Path2D(); p.moveTo(s.x, s.y); p.quadraticCurveTo(m.x, m.y, e.x, e.y);
+        add(p, 0.18, 1.8, 0.52);
+      };
+      bag(geo.eyeL); bag(geo.eyeR);
+
+      /* nasolabial folds */
+      const fold = function (wing, corner, sign) {
+        const s = off(wing, sign * 0.016, 0.028), e = off(corner, sign * 0.012, 0.016);
+        const mid = { x: (s.x + e.x) / 2, y: (s.y + e.y) / 2 };
+        const m = off(mid, sign * 0.040, 0.006);
+        const p = new Path2D(); p.moveTo(s.x, s.y); p.quadraticCurveTo(m.x, m.y, e.x, e.y);
+        add(p, 0.10, 2.2, 0.62);
+      };
+      fold(geo.pts[129], geo.mouth.l, -1);
+      fold(geo.pts[358], geo.mouth.r, 1);
+
+      /* chin crease */
+      {
+        const p = new Path2D();
+        for (let i = 0; i <= 14; i++) {
+          const u = i / 14 * 2 - 1;
+          const q = geo.L(u * 0.042, 0.430 - 0.005 * (1 - u * u));
+          if (i === 0) p.moveTo(q.x, q.y); else p.lineTo(q.x, q.y);
+        }
+        add(p, 0.42, 1.6, 0.42);
+      }
+
+      /* highlight edge + dark groove, blurred as one layer so the lines sit in the skin */
+      const hi = 1.1 * k;
+      l.lineCap = 'round'; l.lineJoin = 'round';
+      for (let i = 0; i < strokes.length; i++) {
+        const s = strokes[i];
+        l.save(); l.translate(hi, hi);
+        l.strokeStyle = 'rgba(255,226,198,' + (0.34 * s.a).toFixed(3) + ')';
+        l.lineWidth = s.w * 1.18; l.stroke(s.path);
+        l.restore();
+      }
+      for (let i = 0; i < strokes.length; i++) {
+        const s = strokes[i];
+        l.strokeStyle = 'rgba(88,52,36,' + (0.58 * s.a).toFixed(3) + ')';
+        l.lineWidth = s.w; l.stroke(s.path);
+      }
+      l.restore();
+
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+      ctx.filter = 'blur(' + Math.max(0.7, 1.05 * k).toFixed(2) + 'px)';
+      ctx.drawImage(this.layer, 0, 0);
+      ctx.restore();
+    }
+
+    _drawHairStrands(ctx, geo, o) {
+      const l = this.l2ctx;
+      l.save(); l.setTransform(1, 0, 0, 1, 0, 0); l.globalAlpha = 1; l.globalCompositeOperation = 'source-over'; l.filter = 'none';
+      l.clearRect(0, 0, this.W, this.H);
+      l.lineCap = 'round';
+      for (let j = 0; j < 11; j++) {
+        const rx = 0.585 + (j % 3) * 0.016, ry = 0.535 + (j % 3) * 0.019;
+        const a0 = Math.PI + 0.14 + ((j * 0.37) % 0.55);
+        const a1 = 2 * Math.PI - 0.14 - ((j * 0.23) % 0.45);
+        const p = new Path2D();
+        for (let k = 0; k <= 22; k++) {
+          const th = a0 + (a1 - a0) * k / 22;
+          const q = geo.L(rx * Math.cos(th), -0.10 + ry * Math.sin(th) + 0.004 * Math.sin(th * 7 + j));
+          if (k === 0) p.moveTo(q.x, q.y); else p.lineTo(q.x, q.y);
+        }
+        l.strokeStyle = 'rgba(250,247,238,' + (0.13 + 0.055 * (j % 3)).toFixed(3) + ')';
+        l.lineWidth = Math.max(1, geo.fw * 0.0042);
+        l.stroke(p);
+      }
+      l.globalCompositeOperation = 'destination-in'; l.drawImage(this.mask, 0, 0);
+      l.restore();
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, o); ctx.filter = 'none';
+      ctx.drawImage(this.layer2, 0, 0);
+      ctx.restore();
+    }
+
+    _applyOldGrade(ctx, geo, o) {
+      const W = this.W, H = this.H;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      /* sepia tint: muted colour, warm highlights, soft blacks */
+      ctx.globalCompositeOperation = 'color';
+      if (ctx.globalCompositeOperation === 'color') {
+        ctx.globalAlpha = 0.28 * o; ctx.fillStyle = '#c89a5e'; ctx.fillRect(0, 0, W, H);
+      }
+      ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.30 * o; ctx.fillStyle = '#e2a862'; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.22 * o; ctx.fillStyle = '#ecd3ad'; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.08 * o; ctx.fillStyle = '#ffd9a0'; ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+
+      /* warm light leak from top-right */
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'screen';
+      let g = ctx.createRadialGradient(W * 0.94, H * 0.04, 0, W * 0.94, H * 0.04, Math.max(W, H) * 0.72);
+      g.addColorStop(0, 'rgba(255,196,118,' + (0.28 * o).toFixed(3) + ')');
+      g.addColorStop(0.45, 'rgba(255,176,96,' + (0.10 * o).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255,170,90,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+
+      /* vignette */
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      g = ctx.createRadialGradient(W * 0.5, H * 0.46, Math.min(W, H) * 0.26, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+      g.addColorStop(0, 'rgba(40,20,8,0)');
+      g.addColorStop(0.66, 'rgba(40,20,8,' + (0.17 * o).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(26,12,4,' + (0.55 * o).toFixed(3) + ')');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+
+      /* film grain */
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.13 * o;
+      ctx.fillStyle = ctx.createPattern(this.grainCanvas, 'repeat');
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+
+      /* dust & hairline scratches */
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'screen';
+      ctx.strokeStyle = 'rgba(255,242,218,' + (0.10 * o).toFixed(3) + ')';
+      ctx.lineWidth = Math.max(1, W * 0.0011);
+      for (let s = 0; s < 2; s++) {
+        const bx = s === 0 ? W * 0.135 : W * 0.865, amp = s === 0 ? W * 0.008 : -W * 0.006;
+        ctx.beginPath();
+        for (let i = 0; i <= 16; i++) {
+          const yy = H * i / 16, xx = bx + Math.sin(i * 0.55 + s * 2) * amp + (i / 16 - 0.5) * amp * 1.5;
+          if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+        }
+        ctx.stroke();
+      }
+      for (let i = 0; i < 16; i++) {
+        const x = rand(i * 3.1 + 1) * W, y = rand(i * 7.7 + 2) * H;
+        const r = (0.7 + rand(i * 5.3 + 3) * 1.7) * Math.max(0.8, W / 800);
+        ctx.globalAlpha = (0.10 + 0.22 * rand(i * 9.1 + 4)) * o;
+        ctx.fillStyle = i % 4 === 0 ? '#fff3d8' : '#f7e7c8';
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+      /* a couple of golden dust motes for the magic mood */
+      ctx.globalAlpha = 0.32 * o; ctx.fillStyle = '#ffe2a8'; ctx.shadowColor = '#ffcf80'; ctx.shadowBlur = 6;
+      for (let i = 0; i < 5; i++) {
+        const x = W * (0.1 + 0.8 * rand(i * 4.7 + 11)), y = H * (0.12 + 0.7 * rand(i * 6.3 + 17));
+        ctx.beginPath(); ctx.arc(x, y, Math.max(1, W * 0.0018), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  /* ============================== photo strip ============================== */
+  let paperTexCanvas = null;
+  function getPaperTexture() {
+    if (paperTexCanvas) return paperTexCanvas;
+    const c = makeCanvas(240, 240), x = c.getContext('2d');
+    const id = x.createImageData(240, 240), d = id.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (Math.random() < 0.5) {
+        d[i] = 70; d[i + 1] = 48; d[i + 2] = 22; d[i + 3] = Math.random() * 16;
+      } else {
+        d[i] = 255; d[i + 1] = 250; d[i + 2] = 238; d[i + 3] = Math.random() * 22;
+      }
+    }
+    x.putImageData(id, 0, 0);
+    x.strokeStyle = 'rgba(120,86,46,.08)'; x.lineWidth = 1;
+    for (let i = 0; i < 18; i++) {
+      const y = Math.random() * 240;
+      x.beginPath(); x.moveTo(Math.random() * 200, y); x.lineTo(Math.random() * 60 + 180, y + Math.random() * 4 - 2); x.stroke();
+    }
+    paperTexCanvas = c;
+    return c;
+  }
+
+  function drawPolaroid(x, tile, sp) {
+    const W = 500, H = 680;
+    x.save();
+    x.translate(sp.x + W / 2, sp.y + H / 2); x.rotate(sp.rot); x.translate(-W / 2, -H / 2);
+
+    /* card with soft shadow */
+    x.save();
+    x.shadowColor = 'rgba(66,38,12,.42)'; x.shadowBlur = 26; x.shadowOffsetY = 14;
+    x.fillStyle = '#fffdf8'; roundRectPath(x, 0, 0, W, H, 7); x.fill();
+    x.restore();
+    x.strokeStyle = 'rgba(160,128,86,.3)'; x.lineWidth = 1.5;
+    roundRectPath(x, 0.75, 0.75, W - 1.5, H - 1.5, 7); x.stroke();
+
+    /* photo */
+    x.save();
+    roundRectPath(x, 24, 24, 452, 565, 5); x.clip();
+    x.drawImage(tile, 24, 24, 452, 565);
+    let eg = x.createLinearGradient(0, 24, 0, 64);
+    eg.addColorStop(0, 'rgba(35,18,4,.26)'); eg.addColorStop(1, 'rgba(35,18,4,0)');
+    x.fillStyle = eg; x.fillRect(24, 24, 452, 40);
+    eg = x.createLinearGradient(0, 589, 0, 553);
+    eg.addColorStop(0, 'rgba(35,18,4,.20)'); eg.addColorStop(1, 'rgba(35,18,4,0)');
+    x.fillStyle = eg; x.fillRect(24, 553, 452, 36);
+    x.restore();
+    x.strokeStyle = 'rgba(70,45,20,.28)'; x.lineWidth = 1;
+    roundRectPath(x, 24, 24, 452, 565, 5); x.stroke();
+
+    /* handwritten-style captions */
+    x.textAlign = 'left'; x.fillStyle = '#3a281b'; x.font = '900 36px ' + SERIF;
+    x.fillText(sp.cap, 34, 634);
+    x.textAlign = 'right'; x.fillStyle = '#a4712e'; x.font = '700 35px ' + NUMF;
+    x.fillText(sp.age, 466, 634);
+    x.textAlign = 'left'; x.fillStyle = '#8b735d'; x.font = '500 21px ' + SANS;
+    x.fillText('✦ ' + sp.sub, 34, 667);
+
+    /* washi tape */
+    const tapes = {
+      rose: ['rgba(244,160,186,.86)', 'rgba(255,255,255,.38)'],
+      gold: ['rgba(243,208,136,.88)', 'rgba(255,250,232,.42)'],
+      lavender: ['rgba(196,176,244,.86)', 'rgba(255,255,255,.34)']
+    };
+    const tp = tapes[sp.tape];
+    x.save();
+    x.translate(W / 2, 10); x.rotate(sp.tapeRot);
+    x.shadowColor = 'rgba(60,38,10,.22)'; x.shadowBlur = 6; x.shadowOffsetY = 2;
+    x.fillStyle = tp[0]; x.fillRect(-78, -19, 156, 38);
+    x.shadowColor = 'transparent'; x.shadowBlur = 0;
+    x.save();
+    x.beginPath(); x.rect(-78, -19, 156, 38); x.clip();
+    x.strokeStyle = tp[1]; x.lineWidth = 8;
+    for (let k = -110; k < 130; k += 24) {
+      x.beginPath(); x.moveTo(k, -24); x.lineTo(k + 38, 24); x.stroke();
+    }
+    x.restore();
+    x.restore();
+
+    x.restore();
+  }
+
+  function composeStrip(tiles) {
+    const SW = 1740, SH = 1020;
+    const c = makeCanvas(SW, SH), x = c.getContext('2d');
+    x.textBaseline = 'alphabetic';
+
+    /* aged paper base */
+    let g = x.createLinearGradient(0, 0, SW, SH);
+    g.addColorStop(0, '#f8eedc'); g.addColorStop(0.5, '#f1e3cb'); g.addColorStop(1, '#e6d1b1');
+    x.fillStyle = g; x.fillRect(0, 0, SW, SH);
+    g = x.createRadialGradient(SW / 2, SH * 0.44, 120, SW / 2, SH * 0.5, SW * 0.72);
+    g.addColorStop(0, 'rgba(255,249,236,.82)'); g.addColorStop(0.55, 'rgba(255,242,220,.18)'); g.addColorStop(1, 'rgba(104,68,30,.30)');
+    x.fillStyle = g; x.fillRect(0, 0, SW, SH);
+    x.save(); x.globalAlpha = 0.55; x.fillStyle = x.createPattern(getPaperTexture(), 'repeat'); x.fillRect(0, 0, SW, SH); x.restore();
+
+    /* faint astrolabe line art */
+    x.save();
+    x.translate(SW / 2, SH * 0.52);
+    x.strokeStyle = 'rgba(150,108,58,.14)'; x.lineWidth = 2;
+    [300, 430, 570].forEach(function (r, i) {
+      x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2);
+      x.setLineDash(i === 0 ? [3, 10] : []); x.stroke();
+    });
+    x.setLineDash([]);
+    for (let i = 0; i < 48; i++) {
+      const a = i * Math.PI * 2 / 48, r1 = i % 4 === 0 ? 544 : 556, r2 = 570;
+      x.beginPath(); x.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); x.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); x.stroke();
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4 + 0.2;
+      x.fillStyle = 'rgba(150,108,58,.22)';
+      x.beginPath(); x.arc(Math.cos(a) * 430, Math.sin(a) * 430, 4, 0, Math.PI * 2); x.fill();
+    }
+    x.restore();
+
+    /* header */
+    x.textAlign = 'center';
+    x.fillStyle = '#9a7a52'; x.font = '600 21px ' + SANS;
+    x.fillText('✦   A G E   M I R R O R   ✦', SW / 2, 60);
+    x.fillStyle = '#3a281a'; x.font = '900 58px ' + SERIF;
+    x.fillText('穿越时光的三联拍', SW / 2, 132);
+    x.fillStyle = '#997852'; x.font = '500 20px ' + SANS;
+    x.fillText('P A S T    ·    P R E S E N T    ·    F U T U R E', SW / 2, 170);
+
+    /* three polaroids */
+    const specs = [
+      { x: 100, y: 205, rot: -2.0 * Math.PI / 180, tape: 'rose', tapeRot: -0.08, cap: '童年的我', age: '3 岁', sub: '满地爬模式' },
+      { x: 620, y: 196, rot: 0.5 * Math.PI / 180, tape: 'gold', tapeRot: 0.04, cap: '现在的我', age: '28 岁', sub: '现在的你，刚刚好' },
+      { x: 1140, y: 205, rot: 2.0 * Math.PI / 180, tape: 'lavender', tapeRot: -0.05, cap: '未来的我', age: '80 岁', sub: '广场最靓的仔' }
+    ];
+    for (let i = 0; i < 3; i++) drawPolaroid(x, tiles[i], specs[i]);
+
+    /* footer */
+    x.textAlign = 'left'; x.fillStyle = '#927553'; x.font = '600 19px ' + NUMF;
+    x.fillText(dateNow(), 96, 966);
+    x.textAlign = 'center'; x.fillStyle = '#77593a'; x.font = '600 20px ' + SERIF;
+    x.fillText('✦  年龄魔法镜 · 纯本地生成，不上传任何照片  ✦', SW / 2, 967);
+    x.textAlign = 'right'; x.fillStyle = '#927553'; x.font = '600 19px ' + SANS;
+    x.fillText('3 岁 · 28 岁 · 80 岁', SW - 96, 966);
+
+    return c;
+  }
+
+  /* ============================== dom refs & state ============================== */
+  const $ = function (id) { return document.getElementById(id); };
+  const view = $('view'), viewCtx = view.getContext('2d');
+  const mirrorScreen = $('mirrorScreen'), mirrorFrame = $('mirrorFrame'), stageEl = $('stage'), frameCaption = $('frameCaption');
+  const ovStart = $('ovStart'), ovLoading = $('ovLoading'), ovFallback = $('ovFallback'), ovNoFace = $('ovNoFace'), ovError = $('ovError');
+  const loadingTitle = $('loadingTitle'), loadingSub = $('loadingSub');
+  const fallbackTitle = $('fallbackTitle'), fallbackText = $('fallbackText'), noFaceSub = $('noFaceSub');
+  const oracle = $('oracle'), ageNum = $('ageNum'), ageCopy = $('ageCopy'), stagePill = $('stagePill');
+  const wandSlider = $('wandSlider'), rangeEl = $('range'), tagChild = $('tagChild'), tagOld = $('tagOld'), nowBtn = $('nowBtn');
+  const snapBtn = $('snapBtn'), snapLabel = $('snapLabel'), deckUploadBtn = $('deckUploadBtn'), deckCameraBtn = $('deckCameraBtn');
+  const fileInput = $('fileInput'), stripModal = $('stripModal'), stripImg = $('stripImg'), modalDownloadBtn = $('modalDownloadBtn');
+  const toastEl = $('toast'), liveRegion = $('liveRegion'), flashEl = $('flash');
+  const noFaceUploadBtn = $('noFaceUploadBtn'), startBtn = $('startBtn'), startUploadBtn = $('startUploadBtn');
+  const fallbackUploadBtn = $('fallbackUploadBtn'), retryCamBtn = $('retryCamBtn'), reloadBtn = $('reloadBtn');
+
+  const video = document.createElement('video');
+  video.muted = true; video.playsInline = true; video.autoplay = true;
+  video.setAttribute('playsinline', ''); video.setAttribute('muted', ''); video.setAttribute('aria-hidden', 'true');
+  video.style.position = 'fixed'; video.style.width = '1px'; video.style.height = '1px'; video.style.opacity = '0'; video.style.pointerEvents = 'none';
+  document.body.appendChild(video);
+
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.__ageMirrorPerf = { render: 0, detect: 0, rcount: 0, dcount: 0 };
+
+  const state = {
+    mode: 'idle',            /* idle | camera-loading | camera | image-loading | image | fallback */
+    engine: 'idle',          /* idle | loading | ready | failed */
+    value: 0,
+    stream: null,
+    latestLm: null,
+    faceFound: false,
+    cameraGotResult: false,
+    imageWaiting: false,
+    img: null,
+    activeTag: '', pendingTag: '',
+    imageSeq: 0,
+    stripBusy: false,
+    isMobile: window.matchMedia('(max-width:760px)').matches
+  };
+  let liveR = null;
+  let lastAge = -1;
+  let animId = 0;
+  let detectRun = 0;
+  let sendChain = Promise.resolve();
+  let faceMesh = null;
+  let enginePromise = null;
+  let imageDirty = false;
+  let lastRenderTs = 0;
+  let renderRaf = 0;
+  let resizeTimer = 0;
+  const stripState = { url: '', name: '' };
+
+  /* ============================== overlays / loading ============================== */
+  function setLoading(title, sub) {
+    loadingTitle.textContent = title;
+    loadingSub.textContent = sub;
+  }
+
+  function updateOverlays() {
+    let show = null;
+    if (state.mode === 'idle') show = ovStart;
+    else if (state.engine === 'failed') show = ovError;
+    else if (state.mode === 'fallback') show = ovFallback;
+    else if (state.mode === 'camera-loading' || state.mode === 'image-loading') show = ovLoading;
+    else if (state.engine !== 'ready') show = ovLoading;
+    else if (state.mode === 'camera' && !state.cameraGotResult) show = ovLoading;
+    else if (state.mode === 'image' && state.imageWaiting) show = ovLoading;
+    else if (!state.faceFound) show = ovNoFace;
+
+    const all = [ovStart, ovLoading, ovFallback, ovNoFace, ovError];
+    for (let i = 0; i < all.length; i++) all[i].classList.toggle('show', all[i] === show);
+
+    if (state.mode === 'image') {
+      noFaceSub.innerHTML = '换一张清晰的正脸照，<br>让魔镜再仔细看看你～';
+      noFaceUploadBtn.innerHTML = '<svg class="btn-ic"><use href="#ic-upload"/></svg>换一张照片';
+    } else {
+      noFaceSub.innerHTML = '把脸凑近一点、光线亮一点，<br>让魔镜好好看清你～';
+      noFaceUploadBtn.innerHTML = '<svg class="btn-ic"><use href="#ic-upload"/></svg>上传照片试试';
+    }
+    deckCameraBtn.hidden = (state.mode === 'camera' || state.mode === 'camera-loading');
+  }
+
+  /* ============================== age oracle & wand ============================== */
+  function updateAge(v, mood) {
+    const age = valueToAge(v);
+    stagePill.textContent = mood === 'child' ? '童年的我' : mood === 'old' ? '未来的我' : '现在的我';
+    const copy = copyForAge(age);
+    if (ageCopy.textContent !== copy) ageCopy.textContent = copy;
+    if (age !== lastAge) {
+      ageNum.textContent = String(age);
+      if (lastAge !== -1 && !reducedMotion) {
+        ageNum.classList.remove('pop'); void ageNum.offsetWidth; ageNum.classList.add('pop');
+      }
+      lastAge = age;
+    }
+  }
+
+  function setValue(v) {
+    v = clamp(v, -1, 1);
+    state.value = v;
+    const p = (v + 1) / 2;
+    wandSlider.style.setProperty('--p', p.toFixed(4));
+    const rv = Math.round(p * 200);
+    if (+rangeEl.value !== rv) rangeEl.value = rv;
+    const mood = v < -0.035 ? 'child' : (v > 0.035 ? 'old' : 'now');
+    wandSlider.dataset.mood = mood;
+    oracle.dataset.mood = mood;
+    tagChild.classList.toggle('active', v < -0.05);
+    tagOld.classList.toggle('active', v > 0.05);
+    nowBtn.classList.toggle('active', mood === 'now');
+    updateAge(v, mood);
+    if (state.mode === 'image') imageDirty = true;
+  }
+
+  function animateTo(targetVal) {
+    const start = +rangeEl.value, delta = targetVal - start;
+    if (Math.abs(delta) < 0.5) { setValue((targetVal - 100) / 100); return; }
+    const t0 = performance.now(), dur = Math.min(720, 340 + Math.abs(delta) * 2.1);
+    const my = ++animId;
+    const step = function (now) {
+      if (my !== animId) return;
+      const u = clamp((now - t0) / dur, 0, 1);
+      const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      setValue(((start + delta * e) - 100) / 100);
+      if (u < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  /* ============================== toast / modal / flash ============================== */
+  let toastTimer = 0;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2800);
+  }
+  function shakeMirror() {
+    mirrorFrame.classList.remove('shake'); void mirrorFrame.offsetWidth; mirrorFrame.classList.add('shake');
+    setTimeout(function () { mirrorFrame.classList.remove('shake'); }, 620);
+  }
+  function doFlash() {
+    flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go');
+    setTimeout(function () { flashEl.classList.remove('go'); }, 700);
+  }
+  function openModal() {
+    stripModal.hidden = false;
+    requestAnimationFrame(function () {
+      stripModal.classList.add('open');
+      try { modalDownloadBtn.focus({ preventScroll: true }); } catch (e) { modalDownloadBtn.focus(); }
+    });
+  }
+  function closeModal() {
+    if (stripModal.hidden) return;
+    stripModal.classList.remove('open');
+    setTimeout(function () { if (!stripModal.classList.contains('open')) stripModal.hidden = true; }, 320);
+    try { snapBtn.focus({ preventScroll: true }); } catch (e) { snapBtn.focus(); }
+  }
+  function triggerDownload(url, name) {
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener'; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { a.remove(); }, 800);
+  }
+
+  /* ============================== engine loading ============================== */
+  function loadScript(src, timeout) {
+    return new Promise(function (resolve, reject) {
+      const s = document.createElement('script');
+      s.src = src; s.async = true; s.crossOrigin = 'anonymous';
+      let done = false;
+      const timer = setTimeout(function () {
+        if (done) return; done = true; s.remove(); reject(new Error('script timeout'));
+      }, timeout || 14000);
+      s.onload = function () { if (done) return; done = true; clearTimeout(timer); resolve(); };
+      s.onerror = function () { if (done) return; done = true; clearTimeout(timer); s.remove(); reject(new Error('script error')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function onResults(results) {
+    if (state.pendingTag !== state.activeTag) return;
+    const lms = results && results.multiFaceLandmarks;
+    let best = null;
+    if (lms && lms.length) {
+      let bestArea = -1;
+      for (let f = 0; f < lms.length; f++) {
+        const face = lms[f];
+        if (!face || face.length < 468) continue;
+        let minx = 1, maxx = 0, miny = 1, maxy = 0;
+        for (let i = 0; i < 468; i += 3) {
+          const p = face[i];
+          if (p.x < minx) minx = p.x; if (p.x > maxx) maxx = p.x;
+          if (p.y < miny) miny = p.y; if (p.y > maxy) maxy = p.y;
+        }
+        const area = (maxx - minx) * (maxy - miny);
+        if (area > bestArea) { bestArea = area; best = face; }
+      }
+    }
+    state.latestLm = best;
+    state.faceFound = !!best;
+    if (state.mode === 'camera') state.cameraGotResult = true;
+    if (state.mode === 'image') { state.imageWaiting = false; imageDirty = true; }
+    updateOverlays();
+  }
+
+  function ensureEngine() {
+    if (state.engine === 'ready' && faceMesh) return Promise.resolve();
+    if (enginePromise) return enginePromise;
+    state.engine = 'loading';
+    updateOverlays();
+    enginePromise = (function () {
+      return (async function () {
+        let lastErr = null;
+        for (let b = 0; b < CDN_BASES.length; b++) {
+          const base = CDN_BASES[b];
+          try {
+            await loadScript(base + 'face_mesh.js', 15000);
+            if (!window.FaceMesh) throw new Error('FaceMesh global missing');
+            const fm = new window.FaceMesh({ locateFile: function (f) { return base + f; } });
+            fm.setOptions({ maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.45, minTrackingConfidence: 0.45 });
+            fm.onResults(onResults);
+            /* warm-up send loads the WASM graph and model; throws early if the CDN assets are unreachable */
+            const warm = makeCanvas(64, 64);
+            const wctx = warm.getContext('2d'); wctx.fillStyle = '#20143a'; wctx.fillRect(0, 0, 64, 64);
+            await Promise.race([
+              fm.send({ image: warm }),
+              new Promise(function (_, rej) { setTimeout(function () { rej(new Error('engine warmup timeout')); }, 28000); })
+            ]);
+            faceMesh = fm;
+            state.engine = 'ready';
+            updateOverlays();
+            return;
+          } catch (err) {
+            lastErr = err;
+            console.warn('[AgeMirror] engine attempt failed:', base, err);
+          }
+        }
+        state.engine = 'failed';
+        state.engineError = lastErr;
+        enginePromise = null;
+        updateOverlays();
+        throw lastErr || new Error('engine failed');
+      })();
+    })();
+    return enginePromise;
+  }
+
+  function engineSend(el, tag) {
+    const job = sendChain.then(async function () {
+      state.pendingTag = tag;
+      if (!faceMesh) throw new Error('engine missing');
+      await faceMesh.send({ image: el });
+    });
+    sendChain = job.catch(function () {});
+    return job;
+  }
+
+  /* ============================== camera ============================== */
+  function isMobileLayout() { return window.matchMedia('(max-width:760px)').matches; }
+
+  function stopCameraMedia() {
+    if (state.stream) {
+      try { state.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* ignore */ }
+    }
+    state.stream = null;
+    try { video.pause(); } catch (e) { /* ignore */ }
+    try { video.srcObject = null; } catch (e) { /* ignore */ }
+  }
+
+  function setupCameraRenderer() {
+    const W = isMobileLayout() ? 660 : 800;
+    const H = isMobileLayout() ? 880 : 600;
+    if (!liveR || liveR.W !== W || liveR.H !== H) {
+      if (liveR) liveR.dispose();
+      liveR = new SceneRenderer(W, H);
+    }
+    if (view.width !== W) view.width = W;
+    if (view.height !== H) view.height = H;
+    mirrorScreen.classList.remove('mode-image');
+  }
+
+  function showCameraFallback(err) {
+    stopCameraMedia();
+    state.mode = 'fallback'; state.latestLm = null; state.faceFound = false; state.cameraGotResult = false;
+    const name = (err && err.name) || '';
+    let title = '魔镜暂时睁不开眼';
+    let text = '摄像头启动失败啦。上传一张正脸照片，年龄魔法一样生效～';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+      title = '魔镜没拿到摄像头权限';
+      text = '摄像头权限被拒绝啦。别担心，上传一张正脸照片，年龄魔法一样生效～';
+    } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') {
+      title = '没有找到摄像头';
+      text = '这台设备好像没有摄像头。上传一张正脸照片，照样照见童年与未来～';
+    } else if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+      title = '摄像头被别的程序占用啦';
+      text = '关掉正在使用摄像头的程序再试试，或者直接上传一张照片施法～';
+    }
+    fallbackTitle.textContent = title;
+    fallbackText.textContent = text;
+    updateOverlays();
+  }
+
+  async function startCamera() {
+    if (state.mode === 'camera' && state.stream) return;
+    stopCameraMedia();
+    const runToken = ++detectRun;
+    state.mode = 'camera-loading'; state.latestLm = null; state.faceFound = false; state.cameraGotResult = false;
+    state.imageWaiting = false; state.img = null; state.activeTag = ''; state.pendingTag = '';
+    mirrorScreen.classList.remove('mode-image');
+    setLoading('正在唤醒魔镜…', '请在浏览器弹窗中允许使用摄像头');
+    updateOverlays();
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      fallbackTitle.textContent = '这个浏览器打不开摄像头';
+      fallbackText.textContent = '当前浏览器不支持摄像头调用，上传一张正脸照片，年龄魔法一样生效～';
+      state.mode = 'fallback';
+      updateOverlays();
+      return;
+    }
+
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+    } catch (err) {
+      console.warn('[AgeMirror] camera error:', err);
+      if (runToken === detectRun) showCameraFallback(err);
+      return;
+    }
+    if (runToken !== detectRun) {
+      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* ignore */ }
+      return;
+    }
+
+    state.stream = stream;
+    video.srcObject = stream;
+    try { await video.play(); } catch (err) { console.warn('[AgeMirror] video play:', err); }
+    if (runToken !== detectRun) { stopCameraMedia(); return; }
+
+    state.mode = 'camera'; state.activeTag = 'camera'; state.pendingTag = '';
+    state.latestLm = null; state.faceFound = false; state.cameraGotResult = false;
+    setupCameraRenderer();
+    setLoading('魔镜正在苏醒…', '第一次唤醒需要加载魔法引擎，请稍候片刻');
+    updateOverlays();
+
+    try { await ensureEngine(); } catch (err) { return; }
+    if (state.mode !== 'camera' || runToken !== detectRun) return;
+
+    setLoading('正在寻找你的脸…', '把脸放进镜框里，保持光线明亮');
+    updateOverlays();
+    cameraDetectLoop(runToken);
+  }
+
+  async function cameraDetectLoop(runId) {
+    while (runId === detectRun && state.mode === 'camera' && state.engine === 'ready') {
+      if (video.readyState >= 2 && video.videoWidth > 0 && !document.hidden) {
+        const dt0 = performance.now();
+        try { await engineSend(video, 'camera'); } catch (err) { console.warn('[AgeMirror] detect error:', err); }
+        const perf = window.__ageMirrorPerf;
+        if (perf) { perf.detect += performance.now() - dt0; perf.dcount++; }
+      }
+      await new Promise(function (res) { requestAnimationFrame(res); });
+    }
+  }
+
+  /* ============================== upload / image mode ============================== */
+  function pickFile() { fileInput.value = ''; fileInput.click(); }
+
+  async function handleFile(file) {
+    if (!file || !file.type || file.type.indexOf('image/') !== 0) { showToast('请选择一张图片文件哦～'); return; }
+    if (file.size > 25 * 1024 * 1024) { showToast('图片有点大，换一张小于 25MB 的吧～'); return; }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      useImage(img).catch(function (err) {
+        console.warn('[AgeMirror] useImage failed:', err);
+        showToast('魔法施展失败，换一张照片试试～');
+      });
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); showToast('这张图片打不开，换一张试试～'); };
+    img.src = url;
+  }
+
+  async function useImage(img) {
+    stopCameraMedia();
+    ++detectRun;
+    const seq = ++state.imageSeq;
+    state.mode = 'image-loading'; state.img = img; state.latestLm = null; state.faceFound = false;
+    state.cameraGotResult = false; state.imageWaiting = true;
+    state.activeTag = 'img-' + seq; state.pendingTag = '';
+    mirrorScreen.classList.add('mode-image');
+
+    const nw = img.naturalWidth || img.width, nh = img.naturalHeight || img.height;
+    const sc = Math.min(1, 920 / Math.max(nw, nh));
+    const W = Math.max(2, Math.round(nw * sc)), H = Math.max(2, Math.round(nh * sc));
+    if (liveR) liveR.dispose();
+    liveR = new SceneRenderer(W, H);
+    view.width = W; view.height = H;
+    liveR.render(img, nw, nh, null, 0, { mirror: false, target: view });
+
+    setLoading('魔镜正在看清你的脸…', '正在识别面部轮廓，请稍候');
+    updateOverlays();
+    try { await ensureEngine(); } catch (err) { return; }
+    if (seq !== state.imageSeq) return;
+    state.mode = 'image'; state.imageWaiting = true;
+    updateOverlays();
+    try {
+      await engineSend(img, state.activeTag);
+    } catch (err) {
+      console.warn('[AgeMirror] image detect error:', err);
+      if (seq === state.imageSeq) { state.imageWaiting = false; state.faceFound = false; state.latestLm = null; updateOverlays(); }
+    }
+  }
+
+  /* ============================== render loops ============================== */
+  function renderOnce() {
+    if (state.mode !== 'image' || !state.img || !liveR) return;
+    const img = state.img, nw = img.naturalWidth || img.width, nh = img.naturalHeight || img.height;
+    liveR.render(img, nw, nh, state.latestLm, state.value, { mirror: false, tx: 0.5, ty: 0.5, target: view, time: performance.now() / 1000 });
+  }
+
+  function startRenderLoop() {
+    if (renderRaf) return;
+    const tick = function (ts) {
+      renderRaf = requestAnimationFrame(tick);
+      if (state.mode === 'camera' && state.stream && video.readyState >= 2 && video.videoWidth > 0 && liveR) {
+        if (ts - lastRenderTs < 28) return;
+        lastRenderTs = ts;
+        if (liveR.W !== view.width || liveR.H !== view.height) return;
+        const pt0 = performance.now();
+        liveR.render(video, video.videoWidth, video.videoHeight, state.latestLm, state.value, {
+          mirror: true, tx: 0.5, ty: 0.5, target: view, time: ts / 1000
+        });
+        const perf = window.__ageMirrorPerf;
+        if (perf) { perf.render += performance.now() - pt0; perf.rcount++; }
+      } else if (state.mode === 'image' && imageDirty) {
+        imageDirty = false;
+        renderOnce();
+      }
+    };
+    renderRaf = requestAnimationFrame(tick);
+  }
+
+  /* ============================== photo strip capture ============================== */
+  function setSnapBusy(busy) {
+    snapBtn.disabled = busy;
+    snapBtn.classList.toggle('busy', busy);
+    snapLabel.textContent = busy ? '魔法冲洗中…' : '合影留念';
+  }
+
+  async function makeStrip() {
+    if (state.stripBusy) return;
+    if (state.mode === 'idle') { showToast('先点亮魔镜，让魔法找到你～'); shakeMirror(); return; }
+    if (state.mode === 'fallback') { showToast('先上传一张照片，魔法才能开工～'); shakeMirror(); return; }
+    if (!state.faceFound || !state.latestLm || state.latestLm.length < 468) {
+      showToast('魔法找不到你啦，先让魔镜看清你的脸～'); shakeMirror(); return;
+    }
+    const isCam = state.mode === 'camera';
+    const raw = isCam ? video : state.img;
+    if (!raw) { showToast('画面还没准备好，稍等一下下～'); return; }
+    const rawW = isCam ? video.videoWidth : (raw.naturalWidth || raw.width);
+    const rawH = isCam ? video.videoHeight : (raw.naturalHeight || raw.height);
+    if (!rawW || !rawH || (isCam && video.readyState < 2)) { showToast('画面还没准备好，稍等一下下～'); return; }
+
+    /* freeze the current frame so the three renders match the landmarks we have */
+    let frameSrc = raw;
+    if (isCam) {
+      const frozen = makeCanvas(rawW, rawH);
+      try { frozen.getContext('2d').drawImage(video, 0, 0, rawW, rawH); frameSrc = frozen; }
+      catch (e) { /* fall back to live video */ }
+    }
+    const lm = state.latestLm, mirror = isCam;
+
+    state.stripBusy = true; setSnapBusy(true); doFlash();
+    await new Promise(function (r) { setTimeout(r, 70); });
+    try {
+      let fx = 0, fy = 0;
+      const ids = [10, 152, 234, 454];
+      for (let i = 0; i < ids.length; i++) {
+        fx += mirror ? 1 - lm[ids[i]].x : lm[ids[i]].x;
+        fy += lm[ids[i]].y;
+      }
+      fx /= ids.length; fy /= ids.length;
+
+      const TW = 600, TH = 750;
+      const tiles = [];
+      const r = new SceneRenderer(TW, TH);
+      const vals = [-1, 0, 1];
+      for (let i = 0; i < 3; i++) {
+        const tile = makeCanvas(TW, TH);
+        r.render(frameSrc, rawW, rawH, lm, vals[i], {
+          mirror: mirror, tx: 0.5, ty: 0.47, fx: fx, fy: fy, target: tile, time: 1.7 + i * 0.9
+        });
+        tiles.push(tile);
+      }
+      r.dispose();
+
+      const strip = composeStrip(tiles);
+      const blob = await new Promise(function (res) { strip.toBlob(function (b) { res(b); }, 'image/png'); });
+      if (!blob) throw new Error('toBlob failed');
+      if (stripState.url) URL.revokeObjectURL(stripState.url);
+      stripState.url = URL.createObjectURL(blob);
+      stripState.name = '年龄魔法镜_时光三联拍_' + stampNow() + '.png';
+      stripImg.src = stripState.url;
+      openModal();
+      triggerDownload(stripState.url, stripState.name);
+      showToast('时光三联拍已生成，正在下载～');
+      liveRegion.textContent = '时光三联拍已生成';
+    } catch (err) {
+      console.error('[AgeMirror] strip failed:', err);
+      showToast('魔法冲洗失败了，再点一次试试～');
+    } finally {
+      state.stripBusy = false; setSnapBusy(false);
+    }
+  }
+
+  /* ============================== layout fitting ============================== */
+  function fitMirror() {
+    if (!stageEl || !mirrorFrame) return;
+    const cs = getComputedStyle(mirrorFrame);
+    const pad = parseFloat(cs.paddingLeft) || 16;
+    const mobile = isMobileLayout();
+    const aspect = mobile ? 3 / 4 : 4 / 3;
+    const stCs = getComputedStyle(stageEl);
+    const pt = parseFloat(stCs.paddingTop) || 0, pb = parseFloat(stCs.paddingBottom) || 0;
+    const sw = stageEl.clientWidth, sh = stageEl.clientHeight;
+    const capCs = frameCaption ? getComputedStyle(frameCaption) : null;
+    const capH = (capCs && capCs.display !== 'none') ? (frameCaption.offsetHeight + (parseFloat(capCs.marginTop) || 0)) : 0;
+    const availW = Math.max(150, sw - 24);
+    const availH = Math.max(110, sh - pt - pb - capH - 10 - pad * 2);
+    const byH = availH * aspect + pad * 2;
+    const maxW = mobile ? 470 : 880;
+    const w = Math.floor(Math.max(170, Math.min(availW, byH, maxW)));
+    mirrorFrame.style.width = w + 'px';
+  }
+
+  /* ============================== starfield ============================== */
+  const starCanvas = $('starfield'), starCtx = starCanvas.getContext('2d');
+  let starW = 0, starH = 0, starDpr = 1, stars = [], shooting = null, nextShoot = 3.5, starsLast = 0;
+  function resizeStars() {
+    starDpr = Math.min(2, window.devicePixelRatio || 1);
+    starW = window.innerWidth; starH = window.innerHeight;
+    starCanvas.width = Math.round(starW * starDpr); starCanvas.height = Math.round(starH * starDpr);
+    const count = Math.round(clamp(starW * starH / 8200, 70, 240));
+    stars = [];
+    for (let i = 0; i < count; i++) {
+      const hr = Math.random();
+      stars.push({
+        x: Math.random() * starW, y: Math.random() * starH, r: Math.random() * 1.3 + 0.35,
+        a: Math.random() * 0.55 + 0.28, tw: Math.random() * 1.8 + 0.5, ph: Math.random() * Math.PI * 2,
+        vx: (Math.random() - 0.5) * 0.03, vy: -(Math.random() * 0.045 + 0.008),
+        big: Math.random() < 0.075, hue: hr < 0.2 ? 1 : (hr < 0.45 ? 2 : 0)
+      });
+    }
+  }
+  function drawStars(ts) {
+    requestAnimationFrame(drawStars);
+    if (!starW) return;
+    if (ts - starsLast < 32) return;
+    starsLast = ts;
+    const t = ts / 1000;
+    starCtx.setTransform(starDpr, 0, 0, starDpr, 0, 0);
+    starCtx.clearRect(0, 0, starW, starH);
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      s.x += s.vx; s.y += s.vy;
+      if (s.y < -5) { s.y = starH + 5; s.x = Math.random() * starW; }
+      if (s.x < -5) s.x = starW + 5; else if (s.x > starW + 5) s.x = -5;
+      const a = s.a * (0.55 + 0.45 * Math.sin(t * s.tw + s.ph));
+      const col = s.hue === 1 ? '255,225,170' : (s.hue === 2 ? '200,190,255' : '255,250,240');
+      if (s.big) {
+        starCtx.save(); starCtx.translate(s.x, s.y); starCtx.rotate(t * 0.1 + s.ph);
+        starCtx.fillStyle = 'rgba(' + col + ',' + a.toFixed(3) + ')';
+        starCtx.shadowColor = 'rgba(' + col + ',.85)'; starCtx.shadowBlur = 8;
+        starCtx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const ang = k * Math.PI / 4, rad = (k % 2) ? 0.55 : s.r * 2.7;
+          const px = Math.cos(ang) * rad, py = Math.sin(ang) * rad;
+          if (k === 0) starCtx.moveTo(px, py); else starCtx.lineTo(px, py);
+        }
+        starCtx.closePath(); starCtx.fill(); starCtx.restore();
+      } else {
+        starCtx.fillStyle = 'rgba(' + col + ',' + a.toFixed(3) + ')';
+        starCtx.beginPath(); starCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2); starCtx.fill();
+      }
+    }
+    /* occasional shooting star */
+    if (!reducedMotion) {
+      if (!shooting && t > nextShoot) {
+        shooting = { x: Math.random() * starW * 0.6 + starW * 0.15, y: Math.random() * starH * 0.32 + 20, vx: starW * 0.55, vy: starH * 0.22, start: t, dur: 1.05 };
+      }
+      if (shooting) {
+        const u = (t - shooting.start) / shooting.dur;
+        if (u >= 1) { shooting = null; nextShoot = t + 4.5 + Math.random() * 6; }
+        else {
+          const x = shooting.x + shooting.vx * u, y = shooting.y + shooting.vy * u;
+          const x2 = x - shooting.vx * 0.16, y2 = y - shooting.vy * 0.16;
+          const a = Math.sin(Math.PI * u) * 0.8;
+          const g = starCtx.createLinearGradient(x2, y2, x, y);
+          g.addColorStop(0, 'rgba(255,240,200,0)'); g.addColorStop(1, 'rgba(255,248,225,' + a.toFixed(3) + ')');
+          starCtx.strokeStyle = g; starCtx.lineWidth = 2; starCtx.lineCap = 'round';
+          starCtx.beginPath(); starCtx.moveTo(x2, y2); starCtx.lineTo(x, y); starCtx.stroke();
+          starCtx.fillStyle = 'rgba(255,250,235,' + a.toFixed(3) + ')';
+          starCtx.shadowColor = 'rgba(255,220,160,.9)'; starCtx.shadowBlur = 10;
+          starCtx.beginPath(); starCtx.arc(x, y, 2, 0, Math.PI * 2); starCtx.fill();
+          starCtx.shadowBlur = 0; starCtx.shadowColor = 'transparent';
+        }
+      }
+    }
+  }
+
+  /* ============================== events ============================== */
+  function cancelAnim() { animId++; }
+
+  rangeEl.addEventListener('input', function () { cancelAnim(); setValue((+rangeEl.value - 100) / 100); });
+  rangeEl.addEventListener('pointerdown', cancelAnim);
+  rangeEl.addEventListener('keydown', cancelAnim);
+  nowBtn.addEventListener('click', function () { animateTo(100); });
+  tagChild.addEventListener('click', function () { animateTo(0); });
+  tagOld.addEventListener('click', function () { animateTo(200); });
+
+  startBtn.addEventListener('click', function () { startCamera(); });
+  startUploadBtn.addEventListener('click', pickFile);
+  fallbackUploadBtn.addEventListener('click', pickFile);
+  noFaceUploadBtn.addEventListener('click', pickFile);
+  deckUploadBtn.addEventListener('click', pickFile);
+  retryCamBtn.addEventListener('click', function () { startCamera(); });
+  reloadBtn.addEventListener('click', function () { window.location.reload(); });
+  deckCameraBtn.addEventListener('click', function () { startCamera(); });
+  fileInput.addEventListener('change', function () {
+    const f = fileInput.files && fileInput.files[0];
+    if (f) handleFile(f);
+  });
+
+  snapBtn.addEventListener('click', makeStrip);
+  modalDownloadBtn.addEventListener('click', function () {
+    if (!stripState.url) return;
+    triggerDownload(stripState.url, stripState.name);
+    showToast('已开始下载，请查收你的时光三联拍～');
+  });
+  stripModal.addEventListener('click', function (e) {
+    const t = e.target;
+    if (t && t.closest && t.closest('[data-close]')) closeModal();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !stripModal.hidden) closeModal();
+  });
+
+  /* drag & drop a photo onto the mirror */
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    mirrorScreen.addEventListener(ev, function (e) {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      mirrorScreen.classList.add('dragging');
+    });
+  });
+  mirrorScreen.addEventListener('dragleave', function (e) {
+    if (!mirrorScreen.contains(e.relatedTarget)) mirrorScreen.classList.remove('dragging');
+  });
+  mirrorScreen.addEventListener('drop', function (e) {
+    e.preventDefault();
+    mirrorScreen.classList.remove('dragging');
+    const dt = e.dataTransfer;
+    if (!dt) return;
+    let file = null;
+    if (dt.files && dt.files.length) {
+      for (let i = 0; i < dt.files.length; i++) {
+        if (dt.files[i].type && dt.files[i].type.indexOf('image/') === 0) { file = dt.files[i]; break; }
+      }
+    }
+    if (file) handleFile(file); else showToast('请拖入一张图片文件哦～');
+  });
+
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      resizeStars(); fitMirror();
+      const m = isMobileLayout();
+      if (m !== state.isMobile) {
+        state.isMobile = m;
+        if (state.mode === 'camera') setupCameraRenderer();
+      }
+    }, 140);
+  });
+  if (window.ResizeObserver) {
+    let roRaf = 0;
+    const ro = new ResizeObserver(function () {
+      cancelAnimationFrame(roRaf);
+      roRaf = requestAnimationFrame(fitMirror);
+    });
+    ro.observe(stageEl);
+  }
+
+  /* ============================== init ============================== */
+  function init() {
+    setValue(0);
+    resizeStars();
+    requestAnimationFrame(drawStars);
+    fitMirror();
+    requestAnimationFrame(fitMirror);
+    setTimeout(fitMirror, 300);
+    startRenderLoop();
+    updateOverlays();
+  }
+  init();
+})();
+
+</script>
+</body>
+</html>

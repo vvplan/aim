@@ -8,35 +8,43 @@
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
+<div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div><div class="aurora a4"></div><div class="aurora a5"></div>
 <canvas id="fx"></canvas>
-<div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div>
 
 <div class="page">
   <header class="hero">
     <span class="kicker"><i></i>AI + IM · 互动媒体实验室</span>
-    <h1>人工智能和互动媒体作品展</h1>
+    <h1>人工智能和互动媒体作品展<span class="seal">展</span></h1>
+    <svg class="brush" width="264" height="16" viewBox="0 0 264 16" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="brushG" x1="0" y1="0" x2="264" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#b3352c"/><stop offset=".28" stop-color="#c2571b"/><stop offset=".55" stop-color="#d8a03c"/><stop offset=".8" stop-color="#5f9e6e"/><stop offset="1" stop-color="#4a7fa8"/>
+        </linearGradient>
+      </defs>
+      <path d="M3 10C42 3 80 13 124 8s86-6 137 2" stroke="url(#brushG)" stroke-width="3.4" stroke-linecap="round"/>
+    </svg>
     <p>当传感器遇见浏览器，当摄像头读懂动作——这里收集了「开源硬件 + 交互网页」与「计算机视觉 + 交互网页」两个方向的创意作品，全部可在线体验。</p>
   </header>
 
   <main class="portals">
     <!-- 开源硬件和交互网页 -->
     <a class="portal hw" href="handpy2web/index.html" id="portalHw">
-      <span class="num">08</span>
+      <span class="num">09</span>
       <svg class="icon" viewBox="0 0 96 96" fill="none" aria-hidden="true">
-        <g stroke="#ffb347" stroke-width="1.6" opacity=".85">
+        <g stroke="#b3541e" stroke-width="1.6" opacity=".85">
           <path class="trace" d="M48 14V4M48 92V82M14 48H4M92 48H82M26 20l-8-8M70 20l8-8M26 76l-8 8M70 76l8 8"/>
         </g>
-        <rect x="20" y="20" width="56" height="56" rx="12" stroke="#ffb347" stroke-width="2" fill="rgba(255,179,71,.06)"/>
-        <rect class="chip-core" x="34" y="34" width="28" height="28" rx="7" fill="rgba(255,179,71,.22)" stroke="#ffd27a" stroke-width="1.6"/>
-        <g stroke="#3ddbc4" stroke-width="1.5" opacity=".9">
+        <rect x="20" y="20" width="56" height="56" rx="12" stroke="#b3541e" stroke-width="2" fill="rgba(179,84,30,.07)"/>
+        <rect class="chip-core" x="34" y="34" width="28" height="28" rx="7" fill="rgba(179,84,30,.25)" stroke="#d8a03c" stroke-width="1.6"/>
+        <g stroke="#5f9e6e" stroke-width="1.5" opacity=".9">
           <path class="trace" d="M34 41h-8M34 48h-14M34 55h-8M62 41h8M62 48h14M62 55h8M41 34v-8M48 34v-14M55 34v-8M41 62v8M48 62v14M55 62v8"/>
         </g>
-        <circle cx="48" cy="48" r="4.4" fill="#ffd27a"/>
-        <circle cx="26" cy="26" r="2.2" fill="#3ddbc4"/><circle cx="70" cy="70" r="2.2" fill="#3ddbc4"/>
+        <circle cx="48" cy="48" r="4.4" fill="#d8a03c"/>
+        <circle cx="26" cy="26" r="2.2" fill="#5f9e6e"/><circle cx="70" cy="70" r="2.2" fill="#5f9e6e"/>
       </svg>
       <h2>开源硬件和交互网页</h2>
       <div class="en">Open Hardware × Interactive Web</div>
-      <p class="desc">以掌控板为主的体感作品集：倾斜、遮光、触摸、按键……板上传感器通过 Web Serial 直连网页，驱动 3D 赛车、古院琴灯、潜行闯关与夜间生态。</p>
+      <p class="desc">以掌控板为主的体感作品集：倾斜、遮光、触摸、按键……板上传感器通过 Web Serial 直连网页，驱动 3D 赛车、落日驾驶、古院琴灯、潜行闯关与夜间生态。</p>
       <div class="chips">
         <span class="chip">掌控板 mPython</span><span class="chip">Web Serial</span><span class="chip">体感游戏</span><span class="chip">Three.js</span>
       </div>
@@ -52,24 +60,24 @@
 
     <!-- 计算机视觉和交互网页 -->
     <a class="portal cv" href="cv2web/index.html" id="portalCv">
-      <span class="num">05</span>
+      <span class="num">07</span>
       <svg class="icon" viewBox="0 0 96 96" fill="none" aria-hidden="true">
-        <path d="M10 48C22 28 34 20 48 20s26 8 38 28c-12 20-24 28-38 28S22 68 10 48Z" stroke="#69b7ff" stroke-width="2" fill="rgba(105,183,255,.06)"/>
-        <circle cx="48" cy="48" r="15" stroke="#b48cff" stroke-width="2" fill="rgba(180,140,255,.12)"/>
-        <circle class="chip-core" cx="48" cy="48" r="6.5" fill="#b48cff"/>
-        <g stroke="#69b7ff" stroke-width="1.2" opacity=".75">
+        <path d="M10 48C22 28 34 20 48 20s26 8 38 28c-12 20-24 28-38 28S22 68 10 48Z" stroke="#4a7fa8" stroke-width="2" fill="rgba(74,127,168,.08)"/>
+        <circle cx="48" cy="48" r="15" stroke="#8a5a9e" stroke-width="2" fill="rgba(138,90,158,.14)"/>
+        <circle class="chip-core" cx="48" cy="48" r="6.5" fill="#8a5a9e"/>
+        <g stroke="#4a7fa8" stroke-width="1.2" opacity=".75">
           <path d="M30 36l9 6M66 36l-9 6M30 60l9-6M66 60l-9-6M48 26v8M48 62v8"/>
         </g>
-        <g fill="#69b7ff">
+        <g fill="#4a7fa8">
           <circle class="mesh-dot" cx="30" cy="36" r="2"/><circle class="mesh-dot" cx="66" cy="36" r="2" style="animation-delay:.5s"/>
           <circle class="mesh-dot" cx="30" cy="60" r="2" style="animation-delay:1s"/><circle class="mesh-dot" cx="66" cy="60" r="2" style="animation-delay:1.5s"/>
         </g>
-        <g class="scanline"><rect x="16" y="46" width="64" height="2.4" rx="1.2" fill="rgba(61,219,196,.75)"/></g>
-        <path d="M14 22V14h8M82 22V14h-8M14 74v8h8M82 74v8h-8" stroke="#3ddbc4" stroke-width="2" stroke-linecap="round"/>
+        <g class="scanline"><rect x="16" y="46" width="64" height="2.4" rx="1.2" fill="rgba(95,158,110,.7)"/></g>
+        <path d="M14 22V14h8M82 22V14h-8M14 74v8h8M82 74v8h-8" stroke="#5f9e6e" stroke-width="2" stroke-linecap="round"/>
       </svg>
       <h2>计算机视觉和交互网页</h2>
       <div class="en">Computer Vision × Interactive Web</div>
-      <p class="desc">摄像头就是控制器：MediaPipe 手势与姿态识别、face-api 微笑检测、FaceMesh 表情识别，全部在浏览器本地运行——握拳放烟花、跳跃浇花、微笑让花园绽放、表情变换天气、粒子重绘另一个你。</p>
+      <p class="desc">摄像头与麦克风就是控制器：MediaPipe 手势与姿态识别、face-api 微笑检测、FaceMesh 表情识别，全部在浏览器本地运行——握拳放烟花、跳跃浇花、微笑让花园绽放、表情变换天气、粒子重绘另一个你、魔法镜穿越年龄、吹气晕染水墨山水。</p>
       <div class="chips">
         <span class="chip">MediaPipe</span><span class="chip">face-api.js</span><span class="chip">本地推理</span><span class="chip">粒子艺术</span>
       </div>
@@ -92,7 +100,7 @@
       <a class="skill" href="download/handpy-web-skill.zip" download>
         <span class="tag-dl">ZIP 下载</span>
         <span class="s-icon">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#9fc4ff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#b3541e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
         </span>
         <h3>handpy-web 技能包</h3>
         <p>掌控板 × 网页交互的 AI 技能：Web Serial 通信模板、传感器协议与固件烧录参考，让 AI 帮你生成体感交互网页。</p>
@@ -102,7 +110,7 @@
       </a>
       <a class="skill" href="https://skills.quickform.cc/" target="_blank" rel="noopener noreferrer">
         <span class="s-icon">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#9fc4ff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z"/></svg>
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#3f7a5a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z"/></svg>
         </span>
         <h3>QuickForm 技能市场</h3>
         <p>更多交互教学技能：课堂互动表单、数据采集与实时分析工具，一键安装到 AI 助手。</p>
@@ -112,7 +120,7 @@
       </a>
       <a class="skill" href="https://github.com/wstlab/wst-skills" target="_blank" rel="noopener noreferrer">
         <span class="s-icon">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#9fc4ff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#7a4a8e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>
         </span>
         <h3>wst-skills 技能仓库</h3>
         <p>GitHub 开源技能合集：Board Web、交互课件等更多能力，持续更新。</p>

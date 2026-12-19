@@ -1,10 +1,34 @@
-/* 星空背景：缓慢漂移 + 闪烁 + 偶发流星。所有页面共用。 */
+/* 宣纸背景：按主题飘落花瓣（春）/ 秋叶（秋）/ 花叶混合（首页）。所有页面共用。 */
 (() => {
   const canvas = document.getElementById('fx');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W = 0, H = 0, stars = [], meteors = [];
+  const cls = document.body.classList;
+  const theme = cls.contains('theme-spring') ? 'spring'
+    : cls.contains('theme-autumn') ? 'autumn' : 'ink';
+  const SETS = {
+    spring: ['232,168,184', '240,192,204', '216,143,160', '156,196,154', '188,216,168'],
+    autumn: ['216,168,72', '200,120,72', '176,88,56', '224,192,112', '201,162,79'],
+    ink: ['232,168,184', '216,168,72', '156,196,154', '200,120,72', '200,140,160']
+  };
+  const COLORS = SETS[theme];
+  let W = 0, H = 0, ps = [], t = 0;
+
+  function spawn(anywhere) {
+    return {
+      x: Math.random() * W,
+      y: anywhere ? Math.random() * H : -14,
+      r: Math.random() * 4 + 3,
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - .5) * .02,
+      vy: Math.random() * .45 + .22,
+      sp: Math.random() * .012 + .004,
+      ph: Math.random() * Math.PI * 2,
+      c: COLORS[(Math.random() * COLORS.length) | 0],
+      a: Math.random() * .35 + .38
+    };
+  }
 
   function resize() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -12,48 +36,33 @@
     canvas.width = W * dpr; canvas.height = H * dpr;
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.min(190, Math.round(W * H / 9000));
-    stars = Array.from({ length: n }, () => ({
-      x: Math.random() * W, y: Math.random() * H,
-      r: Math.random() * 1.3 + .3,
-      a: Math.random() * .6 + .2,
-      tw: Math.random() * Math.PI * 2,
-      ts: Math.random() * .02 + .004,
-      vx: -(Math.random() * .05 + .01), vy: Math.random() * .02 + .004
-    }));
-  }
-
-  function spawnMeteor() {
-    meteors.push({
-      x: Math.random() * W * .8 + W * .1, y: Math.random() * H * .3,
-      vx: -(Math.random() * 5 + 4), vy: Math.random() * 2.4 + 1.6,
-      life: 1, len: Math.random() * 70 + 50
-    });
+    const n = Math.min(44, Math.round(W * H / 26000));
+    ps = Array.from({ length: n }, () => spawn(true));
   }
 
   function frame() {
+    t++;
     ctx.clearRect(0, 0, W, H);
-    for (const s of stars) {
-      s.tw += s.ts;
-      if (!reduced) { s.x += s.vx; s.y += s.vy; }
-      if (s.x < -3) s.x = W + 3; if (s.y > H + 3) s.y = -3;
-      const a = s.a * (.6 + .4 * Math.sin(s.tw));
-      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7);
-      ctx.fillStyle = `rgba(200,220,255,${a.toFixed(3)})`; ctx.fill();
-    }
-    if (!reduced) {
-      if (Math.random() < .004 && meteors.length < 2) spawnMeteor();
-      for (let i = meteors.length - 1; i >= 0; i--) {
-        const m = meteors[i];
-        m.x += m.vx; m.y += m.vy; m.life -= .014;
-        if (m.life <= 0 || m.x < -120 || m.y > H + 120) { meteors.splice(i, 1); continue; }
-        const g = ctx.createLinearGradient(m.x, m.y, m.x - m.vx * m.len / 6, m.y - m.vy * m.len / 6);
-        g.addColorStop(0, `rgba(220,235,255,${(.85 * m.life).toFixed(3)})`);
-        g.addColorStop(1, 'rgba(220,235,255,0)');
-        ctx.strokeStyle = g; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(m.x, m.y);
-        ctx.lineTo(m.x - m.vx * m.len / 6, m.y - m.vy * m.len / 6); ctx.stroke();
+    for (const p of ps) {
+      if (!reduced) {
+        p.y += p.vy;
+        p.x += Math.sin(t * p.sp + p.ph) * .5 + .12;
+        p.rot += p.vr;
+        if (p.y > H + 16 || p.x > W + 24) Object.assign(p, spawn(false));
       }
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = `rgba(${p.c},${p.a.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.r, p.r * .6, 0, 0, 7);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(90,70,40,.22)';
+      ctx.lineWidth = .8;
+      ctx.beginPath();
+      ctx.moveTo(-p.r * .8, 0); ctx.lineTo(p.r * .8, 0);
+      ctx.stroke();
+      ctx.restore();
     }
     requestAnimationFrame(frame);
   }

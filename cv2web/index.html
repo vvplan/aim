@@ -6,9 +6,9 @@
 <title>计算机视觉和交互网页 · AIM 作品展</title>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
-<body>
-<canvas id="fx"></canvas>
+<body class="theme-spring">
 <div class="aurora a1"></div><div class="aurora a2"></div>
+<canvas id="fx"></canvas>
 
 <div class="page">
   <header class="topbar">
@@ -17,7 +17,7 @@
       首页
     </a>
     <h1>计算机视觉和交互网页<small>COMPUTER VISION × INTERACTIVE WEB</small></h1>
-    <span class="count-badge">5 件作品</span>
+    <span class="count-badge">7 件作品</span>
     <span class="spacer"></span>
     <button class="shuffle-btn" id="shuffle">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
@@ -25,13 +25,14 @@
     </button>
   </header>
 
-  <p class="gallery-hint"><b>悬停</b>放大卡片 · <b>点击</b>进入作品 · <span class="desktop-only">布局每 8 秒自动变换 · </span>识别全部在浏览器本地运行，不上传画面；请允许摄像头权限</p>
+  <p class="gallery-hint"><b>悬停</b>放大果实 · <b>点击</b>进入作品 · <span class="desktop-only">果树每 8 秒重新挂果 · </span>识别全部在浏览器本地运行，不上传画面；请允许摄像头权限</p>
   <main id="stage"></main>
 </div>
 
 <script>
 window.GALLERY = {
-  accent: '#69b7ff',
+  accent: '#c25a7a',
+  palette: ['#e8a0b4', '#8fbf8f', '#f2c6d0', '#a8d0b0', '#d88fa8', '#7fa886'],
   works: [
     { title: '手势烟花', en: 'Gesture Fireworks', href: 'gesture-fireworks/gesture-fireworks.html', thumb: 'gesture-fireworks/preview.png',
       kind: '手势识别', emoji: '🎆', accent: '#ff9a62', tags: ['MediaPipe Hands', '握拳蓄力张开引爆', '双手同放'] },
@@ -42,7 +43,11 @@ window.GALLERY = {
     { title: '情绪天气', en: 'Emotion Weather', href: 'emotion-weather/index.html', thumb: 'emotion-weather/preview.png',
       kind: '表情识别', emoji: '🌤', accent: '#7ec8ff', tags: ['FaceMesh 468 点', '表情切换天气', '五种粒子场景'] },
     { title: '镜子里的另一个你', en: 'Mirror of Another You', href: 'mirror-of-you/index.html', thumb: 'mirror-of-you/preview.png',
-      kind: '面部识别', emoji: '🪞', accent: '#22d3ee', tags: ['Tasks Vision 478 点', '四种艺术风格', '星云模式'] }
+      kind: '面部识别', emoji: '🪞', accent: '#22d3ee', tags: ['Tasks Vision 478 点', '四种艺术风格', '星云模式'] },
+    { title: '年龄魔法镜', en: 'Age Mirror', href: 'age-mirror/age-mirror.html', thumb: 'age-mirror/preview.png',
+      kind: '面部识别', emoji: '🪄', accent: '#f5c065', tags: ['Face Mesh 468 点', '3–80 岁连续变形', '时光三联拍'] },
+    { title: '呼吸山水', en: 'Breathscapes', href: 'breathscapes/breathscapes.html', thumb: 'breathscapes/preview.png',
+      kind: '声音交互', emoji: '🎋', accent: '#8fd8c0', tags: ['麦克风吹气', '宋代水墨', '以息为笔'] }
   ]
 };
 </script>
